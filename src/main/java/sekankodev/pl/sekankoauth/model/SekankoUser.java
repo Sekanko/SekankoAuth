@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 
 import java.util.Set;
 import java.util.UUID;
@@ -15,6 +16,7 @@ import java.util.UUID;
 @Getter
 @Setter
 @Table(name = "sekanko_users")
+@Accessors(chain = true)
 public class SekankoUser {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -22,10 +24,12 @@ public class SekankoUser {
     @Column(unique = true)
     private String email;
     private boolean emailVerified = false;
+    @Column(unique = true, nullable = false)
+    private String login;
+    private String password;
 
     @Column(unique = true, nullable = false)
     private String username;
-    private String password;
 
     @Column(unique = true)
     private String discordId;
