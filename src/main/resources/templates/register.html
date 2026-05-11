@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SekankoAuth - Rejestracja</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <div class="auth-card">
+        <div class="header">
+            <h1>Dołącz do SekankoAuth</h1>
+            <p class="subtitle">Stwórz konto</p>
+        </div>
+
+        <form id="register-form" th:action="@{/api/auth/register}" method="post">
+            <div class="form-group">
+                <label>Login (używany do logowania)<span class="required-star">*</span></label>
+                <input id="register-login" type="text" name="login" placeholder="Np. marian2000" required minlength="5" maxlength="20" autocomplete="username">
+            </div>
+
+            <div class="form-group">
+                <label>Hasło<span class="required-star">*</span></label>
+                <input id="register-password" type="password" name="password" placeholder="Min. 5 znaków" required minlength="5" autocomplete="new-password">
+            </div>
+
+            <div class="form-group">
+                <label>Nazwa użytkownika)<span class="optional-label">(opcjonalne)</span></label>
+                <input type="text" name="username" placeholder="Np. Marian Śmigły">
+            </div>
+
+            <div class="form-group">
+                <label>E-mail<span class="optional-label">(opcjonalne)</span></label>
+                <input type="email" name="email" placeholder="marian@poczta.pl">
+            </div>
+
+            <div class="form-group">
+                <label class="checkbox-group">
+                    <input id="register-terms" type="checkbox" name="terms" required>
+                    <span class="checkbox-text">
+                        Akceptuję <a href="/regulamin" th:href="@{/regulamin}" target="_blank">Regulamin</a> SekankoAuth.<span class="required-star">*</span>
+                    </span>
+                </label>
+            </div>
+
+            <p class="form-footer-info"><span class="required-star">*</span> Pola obowiązkowe</p>
+            <button id="register-submit" type="submit" class="btn btn-primary" disabled>Zarejestruj się</button>
+        </form>
+
+        <p class="footer-text">
+            Masz już konto? <a th:href="@{/login}" class="link">Zaloguj się</a>
+        </p>
+    </div>
+    <script th:src="@{/js/auth.js}"></script>
+</body>
+</html>

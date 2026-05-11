@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SekankoAuth - Logowanie</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <div class="auth-card">
+        <div class="header">
+            <div class="logo">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+            </div>
+            <h1>SekankoAuth</h1>
+            <p class="subtitle">Zaloguj się do swojego konta</p>
+        </div>
+
+        <form th:action="@{/login}" method="post">
+            <div class="form-group">
+                <label>Login<span class="required-star">*</span></label>
+                <input type="text" name="username" placeholder="Twój unikalny login" required>
+            </div>
+
+            <div class="form-group">
+                <label>Hasło<span class="required-star">*</span></label>
+                <input type="password" name="password" placeholder="••••••••" required>
+            </div>
+
+            <p class="form-footer-info"><span class="required-star">*</span> Pola obowiązkowe</p>
+            <button type="submit" class="btn btn-primary">Zaloguj się</button>
+        </form>
+
+        <div class="divider"><span>lub</span></div>
+
+        <a th:href="@{/oauth2/authorization/discord}" class="btn btn-discord">
+            <svg width="24" height="24" viewBox="0 0 127.14 96.36" fill="currentColor"><path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.71,32.65-1.82,56.6.48,80.21a105.73,105.73,0,0,0,32.22,16.15c2.72-3.71,5.14-7.69,7.23-11.83a66.6,66.6,0,0,1-10.63-5.14c.91-.66,1.8-1.34,2.66-2a75.6,75.6,0,0,0,63.42,0c.86.69,1.75,1.37,2.66,2a66.52,66.52,0,0,1-10.63,5.14c2.09,4.14,4.51,8.12,7.23,11.83a105.73,105.73,0,0,0,32.22-16.15C129.5,50.63,124.77,26.94,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5.09-12.73,11.41-12.73S54,46,53.86,53,48.77,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5.09-12.73,11.41-12.73S96.14,46,96,53,90.91,65.69,84.69,65.69Z"/></svg>
+            Kontynuuj z Discord
+        </a>
+
+        <p class="discord-legal">
+            Kontynuując logowanie przez Discord, akceptujesz
+            <a th:href="@{/regulamin}">regulamin serwisu SekankoAuth</a>.
+        </p>
+
+        <p class="footer-text">
+            Nie masz konta? <a th:href="@{/register}" class="link">Zarejestruj się</a>
+        </p>
+    </div>
+</body>
+</html>
