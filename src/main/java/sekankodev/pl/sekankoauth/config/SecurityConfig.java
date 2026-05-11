@@ -55,8 +55,8 @@ public class SecurityConfig  {
                .with(authorizationServerConfigurer, (authorizationServer) ->
                        authorizationServer.oidc(Customizer.withDefaults())
                )
-               .authorizeHttpRequests((authorize ->
-                       authorize.anyRequest().authenticated()
+               .authorizeHttpRequests((authorize -> authorize
+                       .anyRequest().authenticated()
                ))
                .exceptionHandling((exceptions) ->
                        exceptions.defaultAuthenticationEntryPointFor(
@@ -71,7 +71,9 @@ public class SecurityConfig  {
     @Order(2)
     public SecurityFilterChain defaultSecurityFilterChain(HttpSecurity http) {
         return http
+                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/auth/**"))
                 .authorizeHttpRequests((authorize) -> authorize
+                        .requestMatchers("/api/auth/**").permitAll()
                         .anyRequest().authenticated()
                 )
                 .formLogin(Customizer.withDefaults())
