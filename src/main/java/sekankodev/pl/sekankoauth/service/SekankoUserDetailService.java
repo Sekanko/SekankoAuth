@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import sekankodev.pl.sekankoauth.model.SekankoUser;
 import sekankodev.pl.sekankoauth.records.RegisterRequest;
 import sekankodev.pl.sekankoauth.records.RegisterResponse;
+import sekankodev.pl.sekankoauth.records.SekankoUserDetails;
 import sekankodev.pl.sekankoauth.repository.SekankoUserRepository;
 
 import java.util.Set;
@@ -54,12 +55,13 @@ public class SekankoUserDetailService implements UserDetailsService {
     @Override
     public UserDetails loadUserByUsername(@NonNull String login) throws UsernameNotFoundException {
         SekankoUser user = sekankoUserRepository.findByLogin(login).orElseThrow(() -> new UsernameNotFoundException("User not found:" + login));
-        return User.builder()
-                .username(user.getUsername())
-                .password(user.getPassword())
-                .disabled(!user.isEnabled())
-                .authorities(user.getRoles().stream()
-                        .map(role -> new SimpleGrantedAuthority(role.getName())).toList())
-                .build();
+        return new SekankoUserDetails(
+            user.getLogin(),
+            user.getPassword(),
+            user.getRoles().stream()
+                .map(role -> new SimpleGrantedAuthority(role.getName()))
+                .toList(),
+            user.getId()
+    );
     }
 }
