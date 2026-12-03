@@ -16,8 +16,12 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.oauth2.server.authorization.OAuth2AuthorizationServerConfigurer;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.http.HttpHeaders;
+import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
 import org.springframework.security.oauth2.server.authorization.*;
 import org.springframework.security.oauth2.server.authorization.client.JdbcRegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
@@ -25,9 +29,13 @@ import org.springframework.security.oauth2.server.authorization.token.JwtEncodin
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenCustomizer;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
+import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
+import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
 import com.nimbusds.jose.jwk.RSAKey;
 import sekankodev.pl.sekankoauth.records.SekankoUserDetails;
+import sekankodev.pl.sekankoauth.service.DiscordOAuth2Service;
+import sekankodev.pl.sekankoauth.service.SekankoUserDetailService;
 
 import java.security.KeyPairGenerator;
 import java.security.KeyStore;
@@ -51,7 +59,7 @@ public class SecurityConfig  {
 
     @Bean
     @Order(1)
-    public SecurityFilterChain authorizationServerSecurityFilterChain(HttpSecurity http){
+    public SecurityFilterChain authorizationServerSecurityFilterChain(HttpSecurity http, RequestCache requestCache){
        OAuth2AuthorizationServerConfigurer authorizationServerConfigurer = new OAuth2AuthorizationServerConfigurer();
        return http
                .securityMatcher(authorizationServerConfigurer.getEndpointsMatcher())
@@ -61,6 +69,7 @@ public class SecurityConfig  {
                .authorizeHttpRequests((authorize -> authorize
                        .anyRequest().authenticated()
                ))
+               .requestCache(cache -> cache.requestCache(requestCache))
                .exceptionHandling((exceptions) ->
                        exceptions.defaultAuthenticationEntryPointFor(
                                new LoginUrlAuthenticationEntryPoint("/login"),
@@ -72,14 +81,20 @@ public class SecurityConfig  {
 
     @Bean
     @Order(2)
-    public SecurityFilterChain defaultSecurityFilterChain(HttpSecurity http) {
+    public SecurityFilterChain defaultSecurityFilterChain(
+            HttpSecurity http,
+            DiscordOAuth2Service discordOAuth2Service,
+            RequestCache requestCache,
+            DiscordLoginSuccessHandler discordLoginSuccessHandler
+    ) {
         return http
                 .csrf(csrf -> csrf.ignoringRequestMatchers("/api/auth/**"))
                 .authorizeHttpRequests((authorize) -> authorize
-                        .requestMatchers("/login", "/register", "/css/**", "/js/**", "/favicon.ico", "/error").permitAll()
+                        .requestMatchers("/", "/login", "/register", "/css/**", "/js/**", "/favicon.ico", "/error").permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
                         .anyRequest().authenticated()
                 )
+                .requestCache(cache -> cache.requestCache(requestCache))
                 .formLogin(form -> form
                         .loginPage("/login")
                         .loginProcessingUrl("/login")
@@ -87,9 +102,29 @@ public class SecurityConfig  {
                 )
                 .oauth2Login(oauth2 -> oauth2
                         .loginPage("/login")
+                        .userInfoEndpoint(userInfo -> userInfo.userService(discordOAuth2Service))
+                        .successHandler(discordLoginSuccessHandler)
                         .permitAll()
                 )
                 .build();
+    }
+
+    @Bean
+    public RequestCache requestCache() {
+        HttpSessionRequestCache requestCache = new HttpSessionRequestCache();
+        requestCache.setRequestMatcher(request -> {
+            String path = request.getRequestURI();
+            if (path.startsWith("/oauth2/authorization")
+                    || path.startsWith("/login/oauth2/")
+                    || path.equals("/login")
+                    || path.equals("/error")
+                    || path.equals("/")) {
+                return false;
+            }
+            String accept = request.getHeader(HttpHeaders.ACCEPT);
+            return accept != null && accept.contains(MediaType.TEXT_HTML_VALUE);
+        });
+        return requestCache;
     }
 
     @Bean
@@ -129,24 +164,58 @@ public class SecurityConfig  {
     }
 
     @Bean
-    public OAuth2TokenCustomizer<JwtEncodingContext> jwtCustomizer() {
+    public DiscordLoginSuccessHandler discordLoginSuccessHandler() {
+        return new DiscordLoginSuccessHandler();
+    }
+
+    @Bean
+    public OAuth2TokenCustomizer<JwtEncodingContext> jwtCustomizer(SekankoUserDetailService userDetailsService) {
         return context -> {
-            if (OAuth2TokenType.ACCESS_TOKEN.equals(context.getTokenType())){
-                Object principal = context.getPrincipal().getPrincipal();
-
-                if (principal instanceof SekankoUserDetails userDetails) {
-                    context.getClaims().claims(claims -> {
-                        claims.put("sub", userDetails.getId());
-
-                        claims.put("login", userDetails.getUsername());
-
-                        Set<String> roles = userDetails.getAuthorities().stream()
-                                .map(GrantedAuthority::getAuthority)
-                                .collect(Collectors.toSet());
-                        claims.put("roles", roles);
-                    });
-                }
+            if (!OAuth2TokenType.ACCESS_TOKEN.equals(context.getTokenType())) {
+                return;
             }
+
+            SekankoUserDetails userDetails = resolveUserDetails(context.getPrincipal().getPrincipal(), userDetailsService);
+            if (userDetails == null) {
+                return;
+            }
+
+            context.getClaims().claims(claims -> {
+                claims.put("sub", userDetails.getId());
+                claims.put("login", userDetails.getUsername());
+                Set<String> roles = userDetails.getAuthorities().stream()
+                        .map(GrantedAuthority::getAuthority)
+                        .collect(Collectors.toSet());
+                claims.put("roles", roles);
+            });
         };
+    }
+
+    private static SekankoUserDetails resolveUserDetails(Object principal, SekankoUserDetailService userDetailsService) {
+        if (principal instanceof SekankoUserDetails userDetails) {
+            return userDetails;
+        }
+        if (principal instanceof UserDetails userDetails) {
+            try {
+                UserDetails loaded = userDetailsService.loadUserByUsername(userDetails.getUsername());
+                return loaded instanceof SekankoUserDetails sekankoUser ? sekankoUser : null;
+            } catch (UsernameNotFoundException ignored) {
+                return null;
+            }
+        }
+        if (principal instanceof String username) {
+            try {
+                UserDetails loaded = userDetailsService.loadUserByUsername(username);
+                return loaded instanceof SekankoUserDetails sekankoUser ? sekankoUser : null;
+            } catch (UsernameNotFoundException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    @Bean
+    public DefaultOAuth2UserService defaultOAuth2UserService() {
+        return new DefaultOAuth2UserService();
     }
 }

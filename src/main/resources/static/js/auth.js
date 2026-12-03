@@ -8,8 +8,35 @@ function initRegisterForm() {
   const password = document.getElementById("register-password");
   const terms = document.getElementById("register-terms");
   const submit = document.getElementById("register-submit");
+  const email = document.getElementById("register-email");
+  const username = document.getElementById("register-username");
 
   if (!login || !password || !terms || !submit) return;
+
+   form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const body = {
+        login: login.value,
+        password: password.value,
+        username: username.value.trim(),
+        email: email.value.trim(),
+      }
+      fetch("/api/auth/register", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      })
+      .then(response => {
+        if (response.ok) {
+          window.location.href = "/login";
+          return response.json();
+        } else {
+          throw new Error("Fetch failed");
+        }
+      })
+    });
 
   const LOGIN_MIN = 5;
   const LOGIN_MAX = 20;

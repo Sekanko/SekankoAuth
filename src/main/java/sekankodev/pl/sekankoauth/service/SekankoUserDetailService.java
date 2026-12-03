@@ -3,7 +3,6 @@ package sekankodev.pl.sekankoauth.service;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.NonNull;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -16,7 +15,9 @@ import sekankodev.pl.sekankoauth.records.RegisterResponse;
 import sekankodev.pl.sekankoauth.records.SekankoUserDetails;
 import sekankodev.pl.sekankoauth.repository.SekankoUserRepository;
 
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -29,8 +30,8 @@ public class SekankoUserDetailService implements UserDetailsService {
     @Transactional
     public RegisterResponse register(RegisterRequest request) {
         String login = request.login();
-        String username = request.username();
-        String email = request.email();
+        String username = request.username().isBlank() ? login : request.username();
+        String email = request.email().isBlank() ? null : request.email();
         String rawPassword = request.password();
 
         if (sekankoUserRepository.existsByLogin(login) ||
@@ -55,13 +56,52 @@ public class SekankoUserDetailService implements UserDetailsService {
     @Override
     public UserDetails loadUserByUsername(@NonNull String login) throws UsernameNotFoundException {
         SekankoUser user = sekankoUserRepository.findByLogin(login).orElseThrow(() -> new UsernameNotFoundException("User not found:" + login));
-        return new SekankoUserDetails(
+        return userToUserDetails(user);
+    }
+
+    @Transactional
+    public SekankoUserDetails loadOrRegisterFromDiscord(
+            String discordId,
+            String discordUsername,
+            String globalName,
+            String email,
+            String avatar,
+            Map<String, Object> attributes
+    ) {
+        SekankoUser user = sekankoUserRepository.findByDiscordId(discordId).orElseGet(() -> {
+            String username = sekankoUserRepository.existsByUsername(discordUsername)
+                    ? discordUsername + "_" + discordId
+                    : discordUsername;
+            SekankoUser newUser = new SekankoUser()
+                    .setDiscordId(discordId)
+                    .setUsername(username)
+                    .setNickname(globalName)
+                    .setEmail(email)
+                    .setEmailVerified(email != null)
+                    .setAvatarUrl(avatar)
+                    .setLogin("discord_" + discordId)
+                    .setPassword(passwordEncoder.encode(UUID.randomUUID().toString()))
+                    .setEnabled(true)
+                    .setRoles(Set.of(roleService.getBaseRole()));
+
+            return sekankoUserRepository.save(newUser);
+        });
+
+        return userToUserDetails(user, attributes);
+    }
+
+    private SekankoUserDetails userToUserDetails(SekankoUser user){
+        return userToUserDetails(user, Map.of());
+    }
+    private SekankoUserDetails userToUserDetails(SekankoUser user, Map<String, Object> attributes) {
+    return new SekankoUserDetails(
             user.getLogin(),
             user.getPassword(),
             user.getRoles().stream()
                 .map(role -> new SimpleGrantedAuthority(role.getName()))
                 .toList(),
-            user.getId()
+            user.getId(),
+            attributes
     );
-    }
+}
 }

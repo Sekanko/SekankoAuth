@@ -13,4 +13,6 @@ public interface SekankoUserRepository extends JpaRepository<SekankoUser, UUID> 
     boolean existsByUsername(String username);
     boolean existsByEmail(String email);
     boolean existsByLogin(String login);
+
+    Optional<SekankoUser> findByDiscordId(String discordId);
 }
