@@ -34,3 +34,7 @@ build/
 
 *.p12
 .env
+
+### OpenIDEA ###
+.openidea/
+erd/

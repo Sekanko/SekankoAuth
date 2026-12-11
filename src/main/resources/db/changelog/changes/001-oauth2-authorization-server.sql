@@ -1,3 +1,10 @@
+--liquibase formatted sql
+
+--changeset sekanko:001-oauth2-authorization-server
+--comment: Official Spring Authorization Server schema (registered clients, authorizations, consents)
+--preconditions onFail:MARK_RAN
+--precondition-sql-check expectedResult:0 SELECT count(*) FROM information_schema.tables WHERE table_name = 'oauth2_registered_client'
+
 CREATE TABLE IF NOT EXISTS oauth2_registered_client (
     id varchar(100) NOT NULL,
     client_id varchar(100) NOT NULL,
