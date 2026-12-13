@@ -1,5 +1,6 @@
 package sekankodev.pl.sekankoauth.repository;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -11,6 +12,7 @@ import java.util.UUID;
 
 @Repository
 public interface SekankoUserRepository extends JpaRepository<SekankoUser, UUID> {
+    @EntityGraph(attributePaths = "roles")
     Optional<SekankoUser> findByLogin(String login);
     boolean existsByUsername(String username);
     boolean existsByEmail(String email);
@@ -29,5 +31,6 @@ public interface SekankoUserRepository extends JpaRepository<SekankoUser, UUID> 
        @Param("email") String email
     );
 
+    @EntityGraph(attributePaths = "roles")
     Optional<SekankoUser> findByDiscordId(String discordId);
 }

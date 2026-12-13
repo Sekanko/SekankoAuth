@@ -20,6 +20,7 @@ import sekankodev.pl.sekankoauth.repository.SekankoUserRepository;
 import sekankodev.pl.sekankoauth.util.EmailNormalizer;
 import org.apache.commons.lang3.StringUtils;
 
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -49,7 +50,7 @@ public class SekankoUserDetailService implements UserDetailsService {
                 .setEmail(email)
                 .setPassword(passwordEncoder.encode(rawPassword))
                 .setEnabled(true)
-                .setRoles(Set.of(roleService.getBaseRole()));
+                .setRoles(new HashSet<>(Set.of(roleService.getBaseRole())));
 
         try {
             userRepo.saveAndFlush(newUser);
@@ -92,7 +93,7 @@ public class SekankoUserDetailService implements UserDetailsService {
                     .setLogin("discord_" + discordId)
                     .setPassword(passwordEncoder.encode(UUID.randomUUID().toString()))
                     .setEnabled(true)
-                    .setRoles(Set.of(roleService.getBaseRole()));
+                    .setRoles(new HashSet<>(Set.of(roleService.getBaseRole())));
 
             return userRepo.saveAndFlush(newUser);
         });

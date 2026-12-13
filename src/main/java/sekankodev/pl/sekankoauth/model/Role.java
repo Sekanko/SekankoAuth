@@ -6,7 +6,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-import java.util.Set;
 import java.util.UUID;
 
 @Entity
@@ -22,7 +21,4 @@ public class Role {
 
     @Column(unique = true, nullable = false)
     private String name;
-
-    @ManyToMany(fetch = FetchType.EAGER, mappedBy = "roles")
-    private Set<SekankoUser> user;
 }

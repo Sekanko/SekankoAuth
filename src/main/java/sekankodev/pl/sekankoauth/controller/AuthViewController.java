@@ -5,6 +5,9 @@ import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.propertyeditors.StringTrimmerEditor;
+import org.springframework.security.authentication.AuthenticationTrustResolver;
+import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.WebAttributes;
 import org.springframework.stereotype.Controller;
@@ -23,6 +26,8 @@ import sekankodev.pl.sekankoauth.service.SekankoUserDetailService;
 @RequiredArgsConstructor
 public class AuthViewController {
     static final String REGISTER_FORM = "registerForm";
+    private static final String REDIRECT_TO_ACCOUNT = "redirect:" + AccountViewController.ACCOUNT_URL;
+    private static final AuthenticationTrustResolver TRUST_RESOLVER = new AuthenticationTrustResolverImpl();
 
     private final SekankoUserDetailService userService;
 
@@ -34,13 +39,19 @@ public class AuthViewController {
         }
     }
 
+    /**
+     * Default target after login (form and Discord) when there is no saved OAuth2 authorization request.
+     */
     @GetMapping("/")
-    public String home() {
-        return "redirect:/login";
+    public String home(Authentication authentication) {
+        return isLoggedIn(authentication) ? REDIRECT_TO_ACCOUNT : "redirect:/login";
     }
 
     @GetMapping("/login")
-    public String loginPage(HttpServletRequest request, Model model) {
+    public String loginPage(Authentication authentication, HttpServletRequest request, Model model) {
+        if (isLoggedIn(authentication)) {
+            return REDIRECT_TO_ACCOUNT;
+        }
         if (request.getParameter("error") != null) {
             model.addAttribute("loginError", LoginErrorMessages.resolve(popAuthenticationException(request)));
         }
@@ -48,7 +59,10 @@ public class AuthViewController {
     }
 
     @GetMapping("/register")
-    public String registerPage(Model model) {
+    public String registerPage(Authentication authentication, Model model) {
+        if (isLoggedIn(authentication)) {
+            return REDIRECT_TO_ACCOUNT;
+        }
         model.addAttribute(REGISTER_FORM, new RegisterRequest(null, null, null, null));
         return "register";
     }
@@ -68,6 +82,10 @@ public class AuthViewController {
             return "register";
         }
         return "redirect:/login?registered";
+    }
+
+    private static boolean isLoggedIn(Authentication authentication) {
+        return TRUST_RESOLVER.isAuthenticated(authentication);
     }
 
     /**

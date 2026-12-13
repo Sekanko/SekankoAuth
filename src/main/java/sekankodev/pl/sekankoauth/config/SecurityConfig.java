@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.config.Customizer;
@@ -20,17 +21,18 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.http.HttpHeaders;
 import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
 import org.springframework.security.oauth2.server.authorization.*;
 import org.springframework.security.oauth2.server.authorization.client.JdbcRegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
+import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
 import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenCustomizer;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import org.springframework.security.web.savedrequest.RequestCache;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
 import com.nimbusds.jose.jwk.RSAKey;
 import sekankodev.pl.sekankoauth.records.SekankoUserDetails;
@@ -90,7 +92,7 @@ public class SecurityConfig  {
         return http
                 .csrf(csrf -> csrf.ignoringRequestMatchers("/api/auth/**"))
                 .authorizeHttpRequests((authorize) -> authorize
-                        .requestMatchers("/", "/login", "/register", "/css/**", "/js/**", "/favicon.ico", "/error").permitAll()
+                        .requestMatchers("/", "/login", "/register", "/regulamin", "/css/**", "/js/**", "/favicon.ico", "/error").permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
                         .anyRequest().authenticated()
                 )
@@ -109,21 +111,16 @@ public class SecurityConfig  {
                 .build();
     }
 
+    /**
+     * Only the OAuth2 authorization request (sent by a client app, e.g. sekanko-hub) is worth returning to after login.
+     * Any other page visited before logging in (terms, a typo, a 404, ...) must not overwrite it -
+     * without a saved request the user lands on the default target ("/").
+     */
     @Bean
-    public RequestCache requestCache() {
+    public RequestCache requestCache(AuthorizationServerSettings authorizationServerSettings) {
         HttpSessionRequestCache requestCache = new HttpSessionRequestCache();
-        requestCache.setRequestMatcher(request -> {
-            String path = request.getRequestURI();
-            if (path.startsWith("/oauth2/authorization")
-                    || path.startsWith("/login/oauth2/")
-                    || path.equals("/login")
-                    || path.equals("/error")
-                    || path.equals("/")) {
-                return false;
-            }
-            String accept = request.getHeader(HttpHeaders.ACCEPT);
-            return accept != null && accept.contains(MediaType.TEXT_HTML_VALUE);
-        });
+        requestCache.setRequestMatcher(PathPatternRequestMatcher.withDefaults()
+                .matcher(HttpMethod.GET, authorizationServerSettings.getAuthorizationEndpoint()));
         return requestCache;
     }
 
