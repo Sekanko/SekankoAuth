@@ -2,6 +2,7 @@ package sekankodev.pl.sekankoauth.service;
 
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.NonNull;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -9,6 +10,8 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import sekankodev.pl.sekankoauth.exceptions.DiscordEmailAlreadyInUseException;
+import sekankodev.pl.sekankoauth.exceptions.UserAlreadyExistsException;
 import sekankodev.pl.sekankoauth.model.SekankoUser;
 import sekankodev.pl.sekankoauth.records.RegisterRequest;
 import sekankodev.pl.sekankoauth.records.RegisterResponse;
@@ -37,7 +40,7 @@ public class SekankoUserDetailService implements UserDetailsService {
         String rawPassword = request.password();
 
         if (userRepo.existsByLoginOrUsernameOrEmail(login, username, email)) {
-            return RegisterResponse.FAILURE;
+            throw new UserAlreadyExistsException();
         }
 
         SekankoUser newUser = new SekankoUser()
@@ -48,7 +51,11 @@ public class SekankoUserDetailService implements UserDetailsService {
                 .setEnabled(true)
                 .setRoles(Set.of(roleService.getBaseRole()));
 
-        userRepo.save(newUser);
+        try {
+            userRepo.saveAndFlush(newUser);
+        } catch (DataIntegrityViolationException e) {
+            throw new UserAlreadyExistsException(e);
+        }
         return RegisterResponse.SUCCESS;
     }
 
@@ -68,6 +75,10 @@ public class SekankoUserDetailService implements UserDetailsService {
             Map<String, Object> attributes
     ) {
         SekankoUser user = userRepo.findByDiscordId(discordId).orElseGet(() -> {
+            String normalizedEmail = EmailNormalizer.normalize(email);
+            if (normalizedEmail != null && userRepo.existsByEmail(normalizedEmail)) {
+                throw new DiscordEmailAlreadyInUseException();
+            }
             String username = userRepo.existsByUsername(discordUsername)
                     ? discordUsername + "_" + discordId
                     : discordUsername;
@@ -83,7 +94,7 @@ public class SekankoUserDetailService implements UserDetailsService {
                     .setEnabled(true)
                     .setRoles(Set.of(roleService.getBaseRole()));
 
-            return userRepo.save(newUser);
+            return userRepo.saveAndFlush(newUser);
         });
 
         return userToUserDetails(user, attributes);

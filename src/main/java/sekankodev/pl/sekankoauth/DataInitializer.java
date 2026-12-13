@@ -12,6 +12,7 @@ import org.springframework.security.oauth2.server.authorization.client.Registere
 import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
 import org.springframework.stereotype.Component;
 import sekankodev.pl.sekankoauth.config.ProfileConfig;
+import sekankodev.pl.sekankoauth.exceptions.UserAlreadyExistsException;
 import sekankodev.pl.sekankoauth.records.RegisterRequest;
 import sekankodev.pl.sekankoauth.repository.SekankoUserRepository;
 import sekankodev.pl.sekankoauth.service.SekankoUserDetailService;
@@ -42,8 +43,12 @@ public class DataInitializer implements CommandLineRunner {
                     "kontakt@sekanko.pl"
             );
 
-            userService.register(adminRequest);
-            IO.println("Test account created: sekanko / 1234");
+            try {
+                userService.register(adminRequest);
+                IO.println("Test account created: sekanko / 1234");
+            } catch (UserAlreadyExistsException e) {
+                IO.println("Test account not created: " + e.getMessage());
+            }
         } else {
             IO.println("User 'sekanko' exists. If it was previously created, use 'sekanko' as login and '1234' as password.");
         }

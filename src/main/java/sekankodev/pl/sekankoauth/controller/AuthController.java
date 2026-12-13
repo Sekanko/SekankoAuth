@@ -17,13 +17,7 @@ public class AuthController {
 
     @PostMapping("/register")
     public ResponseEntity<RegisterResponse> register(@Valid @RequestBody RegisterRequest request) {
-        RegisterResponse response = userService.register(request);
-
-        if (response == RegisterResponse.SUCCESS) {
-            return ResponseEntity.ok(response);
-        }
-
-        return ResponseEntity.badRequest().body(response);
+        return ResponseEntity.ok(userService.register(request));
     }
 
 
