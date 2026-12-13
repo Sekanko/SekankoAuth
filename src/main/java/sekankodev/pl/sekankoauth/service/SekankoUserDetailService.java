@@ -14,6 +14,8 @@ import sekankodev.pl.sekankoauth.records.RegisterRequest;
 import sekankodev.pl.sekankoauth.records.RegisterResponse;
 import sekankodev.pl.sekankoauth.records.SekankoUserDetails;
 import sekankodev.pl.sekankoauth.repository.SekankoUserRepository;
+import sekankodev.pl.sekankoauth.util.EmailNormalizer;
+import org.apache.commons.lang3.StringUtils;
 
 import java.util.Map;
 import java.util.Set;
@@ -23,21 +25,18 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class SekankoUserDetailService implements UserDetailsService {
-    private final SekankoUserRepository sekankoUserRepository;
+    private final SekankoUserRepository userRepo;
     private final RoleService roleService;
     private final PasswordEncoder passwordEncoder;
 
     @Transactional
     public RegisterResponse register(RegisterRequest request) {
         String login = request.login();
-        String username = request.username().isBlank() ? login : request.username();
-        String email = request.email().isBlank() ? null : request.email();
+        String username = StringUtils.isBlank(request.username()) ? login : request.username();
+        String email = EmailNormalizer.normalize(request.email());
         String rawPassword = request.password();
 
-        if (sekankoUserRepository.existsByLogin(login) ||
-            sekankoUserRepository.existsByUsername(username) ||
-            (email != null && sekankoUserRepository.existsByEmail(email))) {
-
+        if (userRepo.existsByLoginOrUsernameOrEmail(login, username, email)) {
             return RegisterResponse.FAILURE;
         }
 
@@ -49,13 +48,13 @@ public class SekankoUserDetailService implements UserDetailsService {
                 .setEnabled(true)
                 .setRoles(Set.of(roleService.getBaseRole()));
 
-        sekankoUserRepository.save(newUser);
+        userRepo.save(newUser);
         return RegisterResponse.SUCCESS;
     }
 
     @Override
     public UserDetails loadUserByUsername(@NonNull String login) throws UsernameNotFoundException {
-        SekankoUser user = sekankoUserRepository.findByLogin(login).orElseThrow(() -> new UsernameNotFoundException("User not found:" + login));
+        SekankoUser user = userRepo.findByLogin(login).orElseThrow(() -> new UsernameNotFoundException("User not found:" + login));
         return userToUserDetails(user);
     }
 
@@ -68,8 +67,8 @@ public class SekankoUserDetailService implements UserDetailsService {
             String avatar,
             Map<String, Object> attributes
     ) {
-        SekankoUser user = sekankoUserRepository.findByDiscordId(discordId).orElseGet(() -> {
-            String username = sekankoUserRepository.existsByUsername(discordUsername)
+        SekankoUser user = userRepo.findByDiscordId(discordId).orElseGet(() -> {
+            String username = userRepo.existsByUsername(discordUsername)
                     ? discordUsername + "_" + discordId
                     : discordUsername;
             SekankoUser newUser = new SekankoUser()
@@ -84,7 +83,7 @@ public class SekankoUserDetailService implements UserDetailsService {
                     .setEnabled(true)
                     .setRoles(Set.of(roleService.getBaseRole()));
 
-            return sekankoUserRepository.save(newUser);
+            return userRepo.save(newUser);
         });
 
         return userToUserDetails(user, attributes);

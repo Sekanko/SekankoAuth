@@ -19,7 +19,7 @@ function initRegisterForm() {
         login: login.value,
         password: password.value,
         username: username.value.trim(),
-        email: email.value.trim(),
+        email: email.value.trim().toLowerCase(),
       }
       fetch("/api/auth/register", {
         method: "POST",

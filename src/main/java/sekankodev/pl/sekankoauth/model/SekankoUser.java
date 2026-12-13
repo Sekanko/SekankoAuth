@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.Accessors;
+import sekankodev.pl.sekankoauth.util.EmailNormalizer;
 
 import java.util.Set;
 import java.util.UUID;
@@ -45,4 +46,9 @@ public class SekankoUser {
             inverseJoinColumns = @JoinColumn(name = "role_id")
     )
     private Set<Role> roles;
+
+    public SekankoUser setEmail(String email) {
+        this.email = EmailNormalizer.normalize(email);
+        return this;
+    }
 }
