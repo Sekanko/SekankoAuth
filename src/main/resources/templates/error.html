@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|SekankoAuth - #{error.title}|">SekankoAuth - Wystąpił błąd</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <div class="auth-card">
+        <div class="header">
+            <h1 th:text="${status != null and status >= 400 and status < 600} ? ${status} : #{error.title}">500</h1>
+            <p class="subtitle" th:text="#{error.title}">Wystąpił błąd</p>
+        </div>
+
+        <div class="error-msg" role="alert"
+             th:text="${#messages.msgOrNull('error.status.' + status)} ?: #{error.status.default}">
+            Coś poszło nie tak. Spróbuj ponownie później.
+        </div>
+
+        <p class="error-actions">
+            <a th:href="@{/login}" class="link" th:text="#{error.back}">Wróć do logowania</a>
+        </p>
+    </div>
+</body>
+</html>

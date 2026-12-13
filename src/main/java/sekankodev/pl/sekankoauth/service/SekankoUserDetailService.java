@@ -35,7 +35,7 @@ public class SekankoUserDetailService implements UserDetailsService {
     @Transactional
     public RegisterResponse register(RegisterRequest request) {
         String login = request.login();
-        String username = StringUtils.isBlank(request.username()) ? login : request.username();
+        String username = StringUtils.isBlank(request.username()) ? login : request.username().strip();
         String email = EmailNormalizer.normalize(request.email());
         String rawPassword = request.password();
 

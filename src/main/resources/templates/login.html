@@ -16,6 +16,10 @@
             <p class="subtitle">Zaloguj się do swojego konta</p>
         </div>
 
+        <div class="error-msg" role="alert" th:if="${loginError}" th:text="#{${loginError}}">Nieprawidłowy login lub hasło.</div>
+        <div class="success-msg" role="status" th:if="${param.registered}" th:text="#{login.info.registered}">Konto zostało utworzone.</div>
+        <div class="success-msg" role="status" th:if="${param.logout}" th:text="#{login.info.logout}">Wylogowano pomyślnie.</div>
+
         <form th:action="@{/login}" method="post">
             <div class="form-group">
                 <label>Login<span class="required-star">*</span></label>
