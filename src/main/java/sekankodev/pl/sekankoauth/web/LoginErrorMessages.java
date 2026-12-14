@@ -37,6 +37,7 @@ public final class LoginErrorMessages {
             case DiscordErrorCodes.EMAIL_IN_USE -> "login.error.discord.emailInUse";
             case DiscordErrorCodes.INVALID_USER_INFO -> "login.error.discord.invalidUserInfo";
             case DiscordErrorCodes.ACCOUNT_CONFLICT -> "login.error.discord.accountConflict";
+            case DiscordErrorCodes.ACCOUNT_DISABLED -> "login.error.accountInactive";
             case OAuth2ErrorCodes.ACCESS_DENIED -> "login.error.discord.cancelled";
             case null, default -> "login.error.discord.failed";
         };

@@ -22,7 +22,8 @@ public class UserQueryService {
      */
     public Optional<UserTokenClaims> findTokenClaims(String login) {
         return userRepo.findByLogin(login)
-                .map(user -> new UserTokenClaims(user.getId(), user.getLogin(), UserAuthorities.roleNames(user)));
+                .map(user -> new UserTokenClaims(
+                        user.getId(), user.getLogin(), UserAuthorities.roleNames(user), user.isEnabled()));
     }
 
     public AccountSummary getAccountSummary(String login) {

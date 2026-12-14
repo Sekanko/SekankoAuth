@@ -10,6 +10,7 @@ public final class DiscordErrorCodes {
     public static final String ACCOUNT_CONFLICT = "discord_account_conflict";
     public static final String LOGIN_FAILED = "discord_login_failed";
     public static final String MISSING_LOCAL_LOGIN = "discord_missing_local_login";
+    public static final String ACCOUNT_DISABLED = "discord_account_disabled";
 
     private DiscordErrorCodes() {
     }

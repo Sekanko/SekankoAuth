@@ -35,6 +35,11 @@ public class OidcUserInfoService {
             return new OAuth2AuthenticationException(
                     new OAuth2Error(OAuth2ErrorCodes.INVALID_TOKEN, "User no longer exists", null));
         });
+        if (!user.isEnabled()) {
+            // access tokens issued before the account was disabled stay valid until they expire
+            throw new OAuth2AuthenticationException(
+                    new OAuth2Error(OAuth2ErrorCodes.INVALID_TOKEN, "Account is disabled", null));
+        }
 
         OidcUserInfo.Builder userInfo = OidcUserInfo.builder()
                 .subject(user.getId().toString());

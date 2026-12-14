@@ -62,6 +62,12 @@ public class DiscordOAuth2Service implements OAuth2UserService<OAuth2UserRequest
             throw authError(DiscordErrorCodes.LOGIN_FAILED, "Discord login failed", e);
         }
 
+        // checked outside the try block, so the error is not rewrapped as LOGIN_FAILED
+        if (!user.isEnabled()) {
+            log.info("Discord login rejected: account {} is disabled", user.getLogin());
+            throw authError(DiscordErrorCodes.ACCOUNT_DISABLED, "Account is disabled", null);
+        }
+
         Map<String, Object> attributes = new HashMap<>(discordUser.getAttributes());
         attributes.put(LOCAL_LOGIN_ATTRIBUTE, user.getLogin());
         return new DefaultOAuth2User(UserAuthorities.of(user), attributes, LOCAL_LOGIN_ATTRIBUTE);

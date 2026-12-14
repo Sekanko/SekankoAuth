@@ -25,6 +25,7 @@ public class SekankoUserDetailsService implements UserDetailsService {
         return User.withUsername(user.getLogin())
                 .password(user.getPassword())
                 .authorities(UserAuthorities.of(user))
+                .disabled(!user.isEnabled())
                 .build();
     }
 }
