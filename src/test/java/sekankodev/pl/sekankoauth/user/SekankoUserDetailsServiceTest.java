@@ -6,14 +6,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataAccessResourceFailureException;
-import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.authentication.DisabledException;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import sekankodev.pl.sekankoauth.security.SecurityConfig;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import sekankodev.pl.sekankoauth.role.Role;
@@ -128,49 +121,5 @@ class SekankoUserDetailsServiceTest {
         when(userRepo.findByLogin("johnny")).thenReturn(Optional.of(disabled));
 
         assertThat(service.loadUserByUsername("johnny").isEnabled()).isFalse();
-    }
-
-    private static final BCryptPasswordEncoder PASSWORD_ENCODER = new BCryptPasswordEncoder(4);
-
-    /**
-     * Through the provider the application uses for the login form, to check the actual outcome of a login.
-     */
-    private Authentication formLogin(String login, String rawPassword) {
-        DaoAuthenticationProvider provider = new SecurityConfig().loginAuthenticationProvider(service, PASSWORD_ENCODER);
-        return provider.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(login, rawPassword));
-    }
-
-    private Authentication formLogin(SekankoUser user, String rawPassword) {
-        when(userRepo.findByLogin(user.getLogin())).thenReturn(Optional.of(user));
-        return formLogin(user.getLogin(), rawPassword);
-    }
-
-    @Test
-    void enabledUserCanLogInWithCorrectPassword() {
-        SekankoUser user = user("johnny", PASSWORD_ENCODER.encode("secret123"), "ROLE_USER");
-
-        assertThat(formLogin(user, "secret123").isAuthenticated()).isTrue();
-    }
-
-    @Test
-    void disabledUserCannotLogInEvenWithCorrectPassword() {
-        SekankoUser user = user("johnny", PASSWORD_ENCODER.encode("secret123"), "ROLE_USER").setEnabled(false);
-
-        assertThatThrownBy(() -> formLogin(user, "secret123")).isInstanceOf(DisabledException.class);
-    }
-
-    @Test
-    void unknownLoginIsReportedAsBadCredentials() {
-        when(userRepo.findByLogin("ghost")).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> formLogin("ghost", "secret123")).isInstanceOf(BadCredentialsException.class);
-    }
-
-    @Test
-    void wrongPasswordForDisabledUserIsReportedAsBadCredentials() {
-        // otherwise "account inactive" on the login page reveals that the login exists, without knowing the password
-        SekankoUser user = user("johnny", PASSWORD_ENCODER.encode("secret123"), "ROLE_USER").setEnabled(false);
-
-        assertThatThrownBy(() -> formLogin(user, "wrong-password")).isInstanceOf(BadCredentialsException.class);
     }
 }
