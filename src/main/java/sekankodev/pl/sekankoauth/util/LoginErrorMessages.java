@@ -1,4 +1,4 @@
-package sekankodev.pl.sekankoauth.controller;
+package sekankodev.pl.sekankoauth.util;
 
 import org.springframework.security.authentication.AccountExpiredException;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -15,13 +15,13 @@ import sekankodev.pl.sekankoauth.service.DiscordOAuth2Service;
  * Maps the authentication exception saved by Spring Security (on redirect to /login?error)
  * to a message key from messages.properties. Messages never reveal whether a given login exists.
  */
-final class LoginErrorMessages {
-    static final String GENERIC = "login.error.generic";
+public final class LoginErrorMessages {
+    private static final String GENERIC = "login.error.generic";
 
     private LoginErrorMessages() {
     }
 
-    static String resolve(AuthenticationException ex) {
+    public static String resolve(AuthenticationException ex) {
         return switch (ex) {
             case null -> GENERIC;
             case OAuth2AuthenticationException oauth -> resolveOAuth2(oauth.getError().getErrorCode());

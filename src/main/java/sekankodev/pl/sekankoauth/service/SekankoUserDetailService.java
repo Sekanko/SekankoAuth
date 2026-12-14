@@ -19,7 +19,6 @@ import sekankodev.pl.sekankoauth.exceptions.UserAlreadyExistsException;
 import sekankodev.pl.sekankoauth.model.Role;
 import sekankodev.pl.sekankoauth.model.SekankoUser;
 import sekankodev.pl.sekankoauth.records.RegisterRequest;
-import sekankodev.pl.sekankoauth.records.RegisterResponse;
 import sekankodev.pl.sekankoauth.records.UserTokenClaims;
 import sekankodev.pl.sekankoauth.repository.SekankoUserRepository;
 import sekankodev.pl.sekankoauth.util.EmailNormalizer;
@@ -48,7 +47,7 @@ public class SekankoUserDetailService implements UserDetailsService {
     private final PasswordEncoder passwordEncoder;
 
     @Transactional
-    public RegisterResponse register(RegisterRequest request) {
+    public void register(RegisterRequest request) {
         String login = request.login();
         String username = StringUtils.isBlank(request.username()) ? login : request.username().strip();
         String email = EmailNormalizer.normalize(request.email());
@@ -71,7 +70,6 @@ public class SekankoUserDetailService implements UserDetailsService {
         } catch (DataIntegrityViolationException e) {
             throw new UserAlreadyExistsException(e);
         }
-        return RegisterResponse.SUCCESS;
     }
 
     @Override
@@ -142,7 +140,7 @@ public class SekankoUserDetailService implements UserDetailsService {
      */
     public String getDisplayName(String login) {
         return userRepo.findByLogin(login)
-                .map(user -> StringUtils.isNotBlank(user.getNickname()) ? user.getNickname() : user.getUsername())
+                .map(SekankoUser::getDisplayName)
                 .orElse(login);
     }
 

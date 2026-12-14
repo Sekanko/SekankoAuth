@@ -55,7 +55,12 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     private void initClient(){
-        if (registeredClientRepository.findByClientId("sekanko-hub") == null) {
+        RegisteredClient existing = registeredClientRepository.findByClientId("sekanko-hub");
+        if (existing != null && !existing.getScopes().contains(OidcScopes.EMAIL)) {
+            registeredClientRepository.save(RegisteredClient.from(existing).scope(OidcScopes.EMAIL).build());
+            IO.println("OAuth2 Client sekanko-hub: added scope 'email'");
+        }
+        if (existing == null) {
 
             RegisteredClient hubClient = RegisteredClient.withId(UUID.randomUUID().toString())
                     .clientId("sekanko-hub")
@@ -66,6 +71,7 @@ public class DataInitializer implements CommandLineRunner {
                     .redirectUri("http://127.0.0.1:3000/login/oauth2/code/sekanko-hub")
                     .scope(OidcScopes.OPENID)
                     .scope(OidcScopes.PROFILE)
+                    .scope(OidcScopes.EMAIL)
                     .clientSettings(ClientSettings.builder().requireAuthorizationConsent(true).build())
                     .build();
 

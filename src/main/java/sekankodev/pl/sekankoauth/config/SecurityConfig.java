@@ -42,6 +42,7 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
 import com.nimbusds.jose.jwk.RSAKey;
 import sekankodev.pl.sekankoauth.service.DiscordOAuth2Service;
+import sekankodev.pl.sekankoauth.service.OidcUserInfoService;
 import sekankodev.pl.sekankoauth.service.SekankoUserDetailService;
 
 import java.security.KeyStore;
@@ -68,13 +69,21 @@ public class SecurityConfig  {
     public SecurityFilterChain authorizationServerSecurityFilterChain(
             HttpSecurity http,
             RequestCache requestCache,
-            SecurityContextRepository securityContextRepository
+            SecurityContextRepository securityContextRepository,
+            OidcUserInfoService oidcUserInfoService
     ) {
        OAuth2AuthorizationServerConfigurer authorizationServerConfigurer = new OAuth2AuthorizationServerConfigurer();
        return http
                .securityMatcher(authorizationServerConfigurer.getEndpointsMatcher())
                .with(authorizationServerConfigurer, (authorizationServer) ->
-                       authorizationServer.oidc(Customizer.withDefaults())
+                       authorizationServer.oidc(oidc -> oidc
+                               .userInfoEndpoint(userInfo -> userInfo.userInfoMapper(context ->
+                                       oidcUserInfoService.loadUserInfo(
+                                               context.getAuthorization().getPrincipalName(),
+                                               context.getAccessToken().getScopes()
+                                       )
+                               ))
+                       )
                )
                .authorizeHttpRequests((authorize -> authorize
                        .anyRequest().authenticated()
@@ -112,10 +121,8 @@ public class SecurityConfig  {
             DiscordLoginSuccessHandler discordLoginSuccessHandler
     ) {
         return http
-                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/auth/**"))
                 .authorizeHttpRequests((authorize) -> authorize
                         .requestMatchers("/", "/login", "/register", "/regulamin", "/css/**", "/js/**", "/favicon.ico", "/error").permitAll()
-                        .requestMatchers("/api/auth/**").permitAll()
                         .anyRequest().authenticated()
                 )
                 .requestCache(cache -> cache.requestCache(requestCache))
@@ -211,8 +218,8 @@ public class SecurityConfig  {
     /**
      * The principal stored in the authorization is a plain User (allowlist of the JDBC authorization service),
      * so the user id and roles are loaded from the database by login.
-     * {@code sub} is the user UUID in both the access token and the ID token; /userinfo copies {@code sub}
-     * from the ID token, so all three are consistent.
+     * {@code sub} is the user UUID in the access token and the ID token (and in /userinfo, see
+     * {@link OidcUserInfoService}) - unlike the login, the id never changes.
      */
     @Bean
     public OAuth2TokenCustomizer<JwtEncodingContext> jwtCustomizer(SekankoUserDetailService userDetailsService) {

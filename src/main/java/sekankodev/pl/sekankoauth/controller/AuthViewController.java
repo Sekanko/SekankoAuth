@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import sekankodev.pl.sekankoauth.exceptions.UserAlreadyExistsException;
 import sekankodev.pl.sekankoauth.records.RegisterRequest;
 import sekankodev.pl.sekankoauth.service.SekankoUserDetailService;
+import sekankodev.pl.sekankoauth.util.LoginErrorMessages;
 
 @Controller
 @RequiredArgsConstructor

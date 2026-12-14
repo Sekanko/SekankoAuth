@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.Accessors;
+import org.apache.commons.lang3.StringUtils;
 import sekankodev.pl.sekankoauth.util.EmailNormalizer;
 
 import java.util.HashSet;
@@ -47,6 +48,13 @@ public class SekankoUser {
             inverseJoinColumns = @JoinColumn(name = "role_id")
     )
     private Set<Role> roles = new HashSet<>();
+
+    /**
+     * Discord accounts have a technical login (discord_&lt;id&gt;), so the nickname is preferred when present.
+     */
+    public String getDisplayName() {
+        return StringUtils.isNotBlank(nickname) ? nickname : username;
+    }
 
     public SekankoUser setEmail(String email) {
         this.email = EmailNormalizer.normalize(email);
