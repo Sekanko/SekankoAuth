@@ -14,3 +14,15 @@ databaseChangeLog:
   - include:
       file: changes/005-email-verification-tokens.sql
       relativeToChangelogFile: true
+  - include:
+      file: changes/006-user-created-at-and-pending-email.sql
+      relativeToChangelogFile: true
+  - include:
+      file: changes/007-email-unique-when-verified.sql
+      relativeToChangelogFile: true
+  - include:
+      file: changes/008-login-case-insensitive.sql
+      relativeToChangelogFile: true
+  - include:
+      file: changes/009-password-reset-tokens.sql
+      relativeToChangelogFile: true

@@ -1,40 +1,71 @@
 package sekankodev.pl.sekankoauth.web;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.propertyeditors.StringTrimmerEditor;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.InitBinder;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-import sekankodev.pl.sekankoauth.emailverification.EmailVerificationService.ResendResult;
 import sekankodev.pl.sekankoauth.emailverification.EmailVerificationService;
+import sekankodev.pl.sekankoauth.emailverification.EmailVerificationService.EmailChangeResult;
+import sekankodev.pl.sekankoauth.emailverification.EmailVerificationService.ResendResult;
+import sekankodev.pl.sekankoauth.user.PasswordChangeService;
+import sekankodev.pl.sekankoauth.user.PasswordChangeService.PasswordChangeResult;
 import sekankodev.pl.sekankoauth.user.UserQueryService;
 import sekankodev.pl.sekankoauth.user.dto.AccountSummary;
+import sekankodev.pl.sekankoauth.user.dto.ChangeEmailForm;
+import sekankodev.pl.sekankoauth.user.dto.ChangePasswordForm;
+
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 
 /**
- * Landing page for a logged-in user who did not come from a client application.
+ * Landing page for a logged-in user who did not come from a client application: e-mail verification,
+ * e-mail and password change. Results are passed as flash attributes (Post/Redirect/Get), so refreshing
+ * the page does not repeat the action; a form with errors is rendered directly, with the errors next to the fields.
  */
 @Controller
 @RequiredArgsConstructor
 public class AccountViewController {
     static final String ACCOUNT_URL = "/account";
     static final String RESEND_VERIFICATION_URL = ACCOUNT_URL + "/verification-email";
+    static final String CHANGE_PASSWORD_URL = ACCOUNT_URL + "/password";
+    static final String CHANGE_EMAIL_URL = ACCOUNT_URL + "/email";
+    static final String CANCEL_EMAIL_CHANGE_URL = CHANGE_EMAIL_URL + "/cancel";
+
+    static final String PASSWORD_FORM = "passwordForm";
+    static final String EMAIL_FORM = "emailForm";
+
+    private static final String VIEW = "account";
+    private static final String REDIRECT_TO_ACCOUNT = "redirect:" + ACCOUNT_URL;
+    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
     private final UserQueryService userQueryService;
     private final EmailVerificationService emailVerificationService;
+    private final PasswordChangeService passwordChangeService;
+
+    @Value("${sekanko.mail.time-zone}")
+    private ZoneId timeZone;
+
+    @InitBinder(EMAIL_FORM)
+    void trimEmailForm(WebDataBinder binder) {
+        binder.registerCustomEditor(String.class, "newEmail", new StringTrimmerEditor(true));
+    }
 
     @GetMapping(ACCOUNT_URL)
     public String account(Authentication authentication, Model model) {
-        AccountSummary account = userQueryService.getAccountSummary(authentication.getName());
-        model.addAttribute("displayName", account.displayName());
-        model.addAttribute("unverifiedEmail", account.unverifiedEmail());
-        return "account";
+        fillModel(authentication.getName(), model);
+        return VIEW;
     }
 
-    /**
-     * Post/Redirect/Get: the result is passed as a flash attribute, so refreshing the page does not resend the e-mail.
-     */
     @PostMapping(RESEND_VERIFICATION_URL)
     public String resendVerificationEmail(Authentication authentication, RedirectAttributes redirectAttributes) {
         ResendResult result = emailVerificationService.resend(authentication.getName());
@@ -45,6 +76,95 @@ public class AccountViewController {
             case FAILED -> "account.verification.failed";
         });
         redirectAttributes.addFlashAttribute("verificationSuccess", result == ResendResult.SENT);
-        return "redirect:" + ACCOUNT_URL;
+        return REDIRECT_TO_ACCOUNT;
+    }
+
+    @PostMapping(CHANGE_PASSWORD_URL)
+    public String changePassword(
+            Authentication authentication,
+            @Valid @ModelAttribute(PASSWORD_FORM) ChangePasswordForm form,
+            BindingResult bindingResult,
+            Model model,
+            RedirectAttributes redirectAttributes
+    ) {
+        if (!bindingResult.hasErrors()) {
+            PasswordChangeResult result = passwordChangeService.changePassword(
+                    authentication.getName(), form.currentPassword(), form.newPassword());
+            switch (result) {
+                case CHANGED -> {
+                    redirectAttributes.addFlashAttribute("accountMessage", "account.password.changed");
+                    redirectAttributes.addFlashAttribute("accountSuccess", true);
+                    return REDIRECT_TO_ACCOUNT;
+                }
+                case WRONG_PASSWORD -> bindingResult.rejectValue("currentPassword", "account.error.wrongPassword");
+                case NOT_SUPPORTED -> bindingResult.reject("account.error.notSupported");
+            }
+        }
+        model.addAttribute("openSection", "password");
+        fillModel(authentication.getName(), model);
+        return VIEW;
+    }
+
+    @PostMapping(CHANGE_EMAIL_URL)
+    public String changeEmail(
+            Authentication authentication,
+            @Valid @ModelAttribute(EMAIL_FORM) ChangeEmailForm form,
+            BindingResult bindingResult,
+            Model model,
+            RedirectAttributes redirectAttributes
+    ) {
+        if (!bindingResult.hasErrors()) {
+            EmailChangeResult result = emailVerificationService.requestEmailChange(
+                    authentication.getName(), form.newEmail(), form.currentPassword());
+            switch (result) {
+                case SENT -> {
+                    redirectAttributes.addFlashAttribute("accountMessage", "account.email.sent");
+                    redirectAttributes.addFlashAttribute("accountSuccess", true);
+                    return REDIRECT_TO_ACCOUNT;
+                }
+                case FAILED -> {
+                    // the change is saved, the e-mail can be resent with the verification button
+                    redirectAttributes.addFlashAttribute("accountMessage", "account.email.failed");
+                    redirectAttributes.addFlashAttribute("accountSuccess", false);
+                    return REDIRECT_TO_ACCOUNT;
+                }
+                case WRONG_PASSWORD -> bindingResult.rejectValue("currentPassword", "account.error.wrongPassword");
+                case SAME_AS_CURRENT -> bindingResult.rejectValue("newEmail", "account.email.sameAsCurrent");
+                case EMAIL_IN_USE -> bindingResult.rejectValue("newEmail", "account.email.inUse");
+                case TOO_SOON -> bindingResult.reject("account.verification.tooSoon");
+                case NOT_SUPPORTED -> bindingResult.reject("account.error.notSupported");
+            }
+        }
+        model.addAttribute("openSection", "email");
+        fillModel(authentication.getName(), model);
+        return VIEW;
+    }
+
+    @PostMapping(CANCEL_EMAIL_CHANGE_URL)
+    public String cancelEmailChange(Authentication authentication, RedirectAttributes redirectAttributes) {
+        if (emailVerificationService.cancelEmailChange(authentication.getName())) {
+            redirectAttributes.addFlashAttribute("accountMessage", "account.email.cancelled");
+            redirectAttributes.addFlashAttribute("accountSuccess", true);
+        }
+        return REDIRECT_TO_ACCOUNT;
+    }
+
+    /**
+     * Forms already in the model (rendered again with errors) are kept.
+     */
+    private void fillModel(String login, Model model) {
+        AccountSummary account = userQueryService.getAccountSummary(login);
+        model.addAttribute("account", account);
+        model.addAttribute("displayName", account.displayName());
+        model.addAttribute("unverifiedEmail", account.unverifiedEmail());
+        if (account.verificationDeadline() != null) {
+            model.addAttribute("verificationDeadline", DATE_FORMAT.format(account.verificationDeadline().atZone(timeZone)));
+        }
+        if (!model.containsAttribute(PASSWORD_FORM)) {
+            model.addAttribute(PASSWORD_FORM, new ChangePasswordForm(null, null));
+        }
+        if (!model.containsAttribute(EMAIL_FORM)) {
+            model.addAttribute(EMAIL_FORM, new ChangeEmailForm(null, null));
+        }
     }
 }

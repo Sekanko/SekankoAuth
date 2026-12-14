@@ -50,7 +50,7 @@ class UserQueryServiceTest {
             when(userRepo.findByLogin("johnny")).thenReturn(Optional.of(user));
 
             assertThat(service.findTokenClaims("johnny"))
-                    .contains(new UserTokenClaims(USER_ID, "johnny", Set.of("ROLE_USER", "ROLE_ADMIN"), true));
+                    .contains(new UserTokenClaims(USER_ID, "johnny", Set.of("ROLE_USER", "ROLE_ADMIN"), true, false));
         }
 
         @Test
@@ -92,7 +92,7 @@ class UserQueryServiceTest {
             when(userRepo.findByLogin("johnny")).thenReturn(Optional.of(user().setEmail("john@example.com")));
 
             assertThat(service.getAccountSummary("johnny"))
-                    .isEqualTo(new AccountSummary("johnny_b", "john@example.com"));
+                    .isEqualTo(new AccountSummary("johnny_b", "john@example.com", null, false, "john@example.com", null, true));
         }
 
         @Test
@@ -101,7 +101,7 @@ class UserQueryServiceTest {
             when(userRepo.findByLogin("johnny")).thenReturn(Optional.of(user));
 
             assertThat(service.getAccountSummary("johnny"))
-                    .isEqualTo(new AccountSummary("johnny_b", null));
+                    .isEqualTo(new AccountSummary("johnny_b", null, null, false, "john@example.com", null, true));
         }
 
         @Test
@@ -130,7 +130,7 @@ class UserQueryServiceTest {
             when(userRepo.findByLogin("ghost")).thenReturn(Optional.empty());
 
             assertThat(service.getAccountSummary("ghost"))
-                    .isEqualTo(new AccountSummary("ghost", null));
+                    .isEqualTo(AccountSummary.unknown("ghost"));
         }
 
         @Test
@@ -138,7 +138,7 @@ class UserQueryServiceTest {
             when(userRepo.findByLogin(null)).thenReturn(Optional.empty());
 
             assertThat(service.getAccountSummary(null))
-                    .isEqualTo(new AccountSummary(null, null));
+                    .isEqualTo(AccountSummary.unknown(null));
         }
     }
 }

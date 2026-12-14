@@ -16,27 +16,93 @@
             <p class="subtitle" th:text="#{account.loggedInAs(${displayName})}">Zalogowano jako marian2000</p>
         </div>
 
-        <div class="success-msg" role="status" th:text="#{account.info}">
+        <div class="success-msg" role="status" th:unless="${account.verificationOverdue}" th:text="#{account.info}">
             Logowanie zakończone pomyślnie. Możesz wrócić do aplikacji lub zamknąć tę stronę.
         </div>
+
+        <div class="error-msg" role="alert" th:if="${account.verificationOverdue}"
+             th:text="#{account.verification.overdue(${account.unverifiedEmail})}">
+            Termin potwierdzenia adresu minął. Do czasu potwierdzenia nie możesz logować się do aplikacji.
+        </div>
+
+        <div class="error-msg" role="alert" th:if="${param.verificationRequired != null and !account.verificationOverdue}"
+             th:text="#{account.verification.requiredResolved}">Adres jest już potwierdzony, wróć do aplikacji.</div>
 
         <div role="status" th:if="${verificationMessage}"
              th:class="${verificationSuccess} ? 'success-msg' : 'error-msg'"
              th:text="#{${verificationMessage}}">Wysłaliśmy e-mail weryfikacyjny.</div>
 
-        <div class="notice-msg" th:if="${unverifiedEmail}"
-             th:text="#{account.verification.pending(${unverifiedEmail})}">
+        <div role="status" th:if="${accountMessage}"
+             th:class="${accountSuccess} ? 'success-msg' : 'error-msg'"
+             th:text="#{${accountMessage}}">Hasło zostało zmienione.</div>
+
+        <div class="notice-msg" th:if="${unverifiedEmail != null and !account.verificationOverdue}"
+             th:text="${verificationDeadline != null}
+                      ? #{account.verification.pendingUntil(${unverifiedEmail}, ${verificationDeadline})}
+                      : #{account.verification.pending(${unverifiedEmail})}">
             Adres marian@poczta.pl nie został jeszcze potwierdzony.
         </div>
 
+        <div class="notice-msg" th:if="${account.pendingEmail}"
+             th:text="#{account.email.pending(${account.pendingEmail})}">
+            Nowy adres nowy@poczta.pl czeka na potwierdzenie.
+        </div>
+
         <div class="account-actions">
-            <form th:if="${unverifiedEmail}" th:action="@{/account/verification-email}" method="post">
+            <form th:if="${unverifiedEmail != null or account.pendingEmail != null}" th:action="@{/account/verification-email}" method="post">
                 <button type="submit" class="btn btn-secondary" th:text="#{account.verification.resend}">Wyślij ponownie e-mail weryfikacyjny</button>
             </form>
-            <form th:action="@{/logout}" method="post">
-                <button type="submit" class="btn btn-primary" th:text="#{account.logout}">Wyloguj się</button>
+            <form th:if="${account.pendingEmail}" th:action="@{/account/email/cancel}" method="post">
+                <button type="submit" class="btn btn-secondary" th:text="#{account.email.cancel}">Anuluj zmianę adresu</button>
             </form>
         </div>
+
+        <th:block th:if="${account.localPassword}">
+            <details class="account-section" th:open="${openSection == 'email'}">
+                <summary th:text="${account.email != null} ? #{account.email.change} : #{account.email.add}">Zmień adres e-mail</summary>
+                <p class="section-info" th:if="${account.email}" th:text="#{account.email.current(${account.email})}">Obecny adres: marian@poczta.pl</p>
+                <form th:action="@{/account/email}" th:object="${emailForm}" method="post">
+                    <div class="error-msg" role="alert" th:if="${#fields.hasGlobalErrors()}">
+                        <p th:each="err : ${#fields.globalErrors()}" th:text="${err}">Odczekaj chwilę.</p>
+                    </div>
+                    <div class="form-group">
+                        <label for="email-new" th:text="#{account.email.new}">Nowy adres e-mail</label>
+                        <input id="email-new" type="email" th:field="*{newEmail}" th:errorclass="input-error" required autocomplete="email">
+                        <p class="field-error" th:if="${#fields.hasErrors('newEmail')}" th:errors="*{newEmail}">Błąd</p>
+                    </div>
+                    <div class="form-group">
+                        <label for="email-password" th:text="#{account.currentPassword}">Obecne hasło</label>
+                        <input id="email-password" type="password" name="currentPassword" th:errorclass="input-error" required autocomplete="current-password">
+                        <p class="field-error" th:if="${#fields.hasErrors('currentPassword')}" th:errors="*{currentPassword}">Błąd</p>
+                    </div>
+                    <button type="submit" class="btn btn-secondary" th:text="#{account.email.submit}">Wyślij link na nowy adres</button>
+                </form>
+            </details>
+
+            <details class="account-section" th:open="${openSection == 'password'}">
+                <summary th:text="#{account.password.change}">Zmień hasło</summary>
+                <form th:action="@{/account/password}" th:object="${passwordForm}" method="post">
+                    <div class="error-msg" role="alert" th:if="${#fields.hasGlobalErrors()}">
+                        <p th:each="err : ${#fields.globalErrors()}" th:text="${err}">Błąd</p>
+                    </div>
+                    <div class="form-group">
+                        <label for="password-current" th:text="#{account.currentPassword}">Obecne hasło</label>
+                        <input id="password-current" type="password" name="currentPassword" th:errorclass="input-error" required autocomplete="current-password">
+                        <p class="field-error" th:if="${#fields.hasErrors('currentPassword')}" th:errors="*{currentPassword}">Błąd</p>
+                    </div>
+                    <div class="form-group">
+                        <label for="password-new" th:text="#{account.password.new}">Nowe hasło</label>
+                        <input id="password-new" type="password" name="newPassword" th:errorclass="input-error" required minlength="8" autocomplete="new-password">
+                        <p class="field-error" th:if="${#fields.hasErrors('newPassword')}" th:errors="*{newPassword}">Błąd</p>
+                    </div>
+                    <button type="submit" class="btn btn-secondary" th:text="#{account.password.submit}">Zmień hasło</button>
+                </form>
+            </details>
+        </th:block>
+
+        <form class="logout-form" th:action="@{/logout}" method="post">
+            <button type="submit" class="btn btn-primary" th:text="#{account.logout}">Wyloguj się</button>
+        </form>
     </div>
 </body>
 </html>

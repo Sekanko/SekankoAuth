@@ -1,0 +1,125 @@
+package sekankodev.pl.sekankoauth.passwordreset;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import sekankodev.pl.sekankoauth.common.util.SecureTokens;
+import sekankodev.pl.sekankoauth.user.SekankoUser;
+import sekankodev.pl.sekankoauth.user.SekankoUserRepository;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Database part of the password reset. Each method runs in its own transaction, so e-mails are sent
+ * by {@link PasswordResetService} outside of any transaction.
+ */
+@Service
+@RequiredArgsConstructor
+public class PasswordResetTokenService {
+    public enum ResetStatus { RESET, INVALID, EXPIRED }
+
+    /**
+     * @param rawToken the token for the link; never stored, only its hash is
+     */
+    public record IssuedResetToken(UUID tokenId, UUID userId, String rawToken, String email, String displayName,
+                                   Instant expiresAt) {
+    }
+
+    /**
+     * @param login the login of the account whose password was changed, {@code null} unless {@code RESET}
+     */
+    public record ResetResult(ResetStatus status, String login) {
+        static ResetResult of(ResetStatus status) {
+            return new ResetResult(status, null);
+        }
+    }
+
+    private final PasswordResetTokenRepository tokenRepo;
+    private final SekankoUserRepository userRepo;
+    private final PasswordEncoder passwordEncoder;
+
+    @Value("${sekanko.password-reset.token-ttl}")
+    private Duration tokenTtl;
+
+    @Value("${sekanko.password-reset.request-cooldown}")
+    private Duration requestCooldown;
+
+    /**
+     * Issues a token only for an account that owns the address (verified) and has a password of its own
+     * (not a Discord account), and not more often than the cooldown. Returns empty in every other case;
+     * the caller must not reveal which one it was.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Optional<IssuedResetToken> issue(String email) {
+        SekankoUser owner = userRepo.findByEmailAndEmailVerifiedTrue(email).orElse(null);
+        if (owner == null || !owner.hasLocalPassword() || !owner.isEnabled()) {
+            return Optional.empty();
+        }
+        // locked, so two parallel requests cannot both pass the cooldown check
+        SekankoUser user = userRepo.findByIdForUpdate(owner.getId()).orElse(null);
+        if (user == null) {
+            return Optional.empty();
+        }
+
+        Instant now = Instant.now();
+        boolean tooSoon = tokenRepo.findFirstByUser_IdOrderByCreatedAtDesc(user.getId())
+                .map(last -> last.getCreatedAt().plus(requestCooldown).isAfter(now))
+                .orElse(false);
+        if (tooSoon) {
+            return Optional.empty();
+        }
+
+        tokenRepo.deleteAllByUserId(user.getId());
+        String rawToken = SecureTokens.newToken();
+        PasswordResetToken token = tokenRepo.save(new PasswordResetToken()
+                .setUser(user)
+                .setTokenHash(SecureTokens.sha256Hex(rawToken))
+                .setCreatedAt(now)
+                .setExpiresAt(now.plus(tokenTtl)));
+        return Optional.of(new IssuedResetToken(
+                token.getId(), user.getId(), rawToken, user.getEmail(), user.getDisplayName(), token.getExpiresAt()));
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void revoke(UUID tokenId) {
+        tokenRepo.deleteById(tokenId);
+    }
+
+    /**
+     * Whether the link can still be used, to show the form or an error right away (the token is not consumed).
+     */
+    @Transactional(readOnly = true)
+    public ResetStatus check(String rawToken) {
+        return tokenRepo.findByTokenHash(SecureTokens.sha256Hex(rawToken))
+                .map(token -> token.getExpiresAt().isBefore(Instant.now()) ? ResetStatus.EXPIRED : ResetStatus.RESET)
+                .orElse(ResetStatus.INVALID);
+    }
+
+    /**
+     * Sets the new password. The token is single-use: on success all the user's reset tokens are deleted,
+     * an expired token is deleted as well.
+     */
+    @Transactional
+    public ResetResult resetPassword(String rawToken, String newPassword) {
+        PasswordResetToken token = tokenRepo.findByTokenHash(SecureTokens.sha256Hex(rawToken)).orElse(null);
+        if (token == null) {
+            return ResetResult.of(ResetStatus.INVALID);
+        }
+        if (token.getExpiresAt().isBefore(Instant.now())) {
+            tokenRepo.delete(token);
+            return ResetResult.of(ResetStatus.EXPIRED);
+        }
+
+        SekankoUser user = token.getUser();
+        user.setPassword(passwordEncoder.encode(newPassword));
+        // after the password change, which deleteAllByUserId flushes before clearing the persistence context
+        tokenRepo.deleteAllByUserId(user.getId());
+        return new ResetResult(ResetStatus.RESET, user.getLogin());
+    }
+}

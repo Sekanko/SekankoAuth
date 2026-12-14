@@ -86,7 +86,7 @@ class UserClaimsTokenCustomizerTest {
 
     private void stubUser(String login, boolean enabled) {
         when(userQueryService.findTokenClaims(login))
-                .thenReturn(Optional.of(new UserTokenClaims(USER_ID, login, Set.of("ROLE_USER", "ROLE_ADMIN"), enabled)));
+                .thenReturn(Optional.of(new UserTokenClaims(USER_ID, login, Set.of("ROLE_USER", "ROLE_ADMIN"), enabled, false)));
     }
 
     @Test

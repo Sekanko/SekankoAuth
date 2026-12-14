@@ -10,6 +10,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
 import sekankodev.pl.sekankoauth.discord.DiscordErrorCodes;
+import sekankodev.pl.sekankoauth.security.LoginTemporarilyLockedException;
 
 /**
  * Maps the authentication exception saved by Spring Security (on redirect to /login?error)
@@ -26,6 +27,8 @@ public final class LoginErrorMessages {
             case null -> GENERIC;
             case OAuth2AuthenticationException oauth -> resolveOAuth2(oauth.getError().getErrorCode());
             case BadCredentialsException _, UsernameNotFoundException _ -> "login.error.badCredentials";
+            // before LockedException, its superclass
+            case LoginTemporarilyLockedException _ -> "login.error.tooManyAttempts";
             case DisabledException _, LockedException _, AccountExpiredException _ -> "login.error.accountInactive";
             case CredentialsExpiredException _ -> "login.error.credentialsExpired";
             default -> GENERIC;

@@ -1,5 +1,6 @@
 package sekankodev.pl.sekankoauth.security;
 
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -17,7 +18,11 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
+import org.springframework.security.web.authentication.SimpleUrlAuthenticationFailureHandler;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.authentication.logout.LogoutFilter;
 import org.springframework.security.web.context.DelegatingSecurityContextRepository;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
@@ -26,10 +31,13 @@ import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
+import sekankodev.pl.sekankoauth.authserver.EmailVerificationRequiredFilter;
 import sekankodev.pl.sekankoauth.authserver.OidcUserInfoService;
 import sekankodev.pl.sekankoauth.discord.DiscordLoginSuccessHandler;
 import sekankodev.pl.sekankoauth.discord.DiscordOAuth2Service;
+import sekankodev.pl.sekankoauth.user.UserQueryService;
 
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -39,10 +47,16 @@ import java.util.Set;
  */
 @Configuration
 @EnableWebSecurity
+@EnableConfigurationProperties(RateLimitProperties.class)
 public class SecurityConfig {
     private static final String LOGIN_PAGE = "/login";
+    private static final String REGISTER_PAGE = "/register";
+    private static final String FORGOT_PASSWORD_PAGE = "/forgot-password";
+    private static final String RESET_PASSWORD_PAGE = "/reset-password";
+    private static final String USERNAME_PARAMETER = "username";
     private static final String[] PUBLIC_PATHS = {
-            "/", LOGIN_PAGE, "/register", "/regulamin", "/verify-email", "/verify-email/result",
+            "/", LOGIN_PAGE, REGISTER_PAGE, "/regulamin", "/verify-email", "/verify-email/result",
+            FORGOT_PASSWORD_PAGE, RESET_PASSWORD_PAGE,
             "/css/**", "/js/**", "/favicon.ico", "/error"
     };
 
@@ -52,7 +66,9 @@ public class SecurityConfig {
             HttpSecurity http,
             RequestCache requestCache,
             SecurityContextRepository securityContextRepository,
-            OidcUserInfoService oidcUserInfoService
+            OidcUserInfoService oidcUserInfoService,
+            UserQueryService userQueryService,
+            AuthorizationServerSettings authorizationServerSettings
     ) {
         OAuth2AuthorizationServerConfigurer authorizationServerConfigurer = new OAuth2AuthorizationServerConfigurer();
         return http
@@ -74,6 +90,12 @@ public class SecurityConfig {
                 .securityContext(context -> context.securityContextRepository(securityContextRepository))
                 // lets /userinfo (and other OIDC endpoints) accept the access token as a Bearer token
                 .oauth2ResourceServer(resourceServer -> resourceServer.jwt(Customizer.withDefaults()))
+                // after the security context is loaded, before the authorization endpoint filter
+                .addFilterAfter(
+                        new EmailVerificationRequiredFilter(
+                                authorizationServerSettings.getAuthorizationEndpoint(), userQueryService),
+                        LogoutFilter.class
+                )
                 .exceptionHandling(exceptions -> exceptions
                         .defaultAuthenticationEntryPointFor(
                                 new LoginUrlAuthenticationEntryPoint(LOGIN_PAGE),
@@ -90,8 +112,11 @@ public class SecurityConfig {
             DiscordOAuth2Service discordOAuth2Service,
             RequestCache requestCache,
             SecurityContextRepository securityContextRepository,
-            DiscordLoginSuccessHandler discordLoginSuccessHandler
+            DiscordLoginSuccessHandler discordLoginSuccessHandler,
+            RateLimitProperties rateLimitProperties,
+            LoginAttemptService loginAttemptService
     ) {
+        AuthenticationFailureHandler loginFailureHandler = new SimpleUrlAuthenticationFailureHandler(LOGIN_PAGE + "?error");
         return http
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(PUBLIC_PATHS).permitAll()
@@ -102,7 +127,18 @@ public class SecurityConfig {
                 .formLogin(form -> form
                         .loginPage(LOGIN_PAGE)
                         .loginProcessingUrl(LOGIN_PAGE)
+                        .usernameParameter(USERNAME_PARAMETER)
+                        .failureHandler(loginFailureHandler)
                         .permitAll()
+                )
+                .addFilterBefore(
+                        new RequestRateLimitFilter(rateLimitProperties, LOGIN_PAGE, REGISTER_PAGE,
+                                List.of(FORGOT_PASSWORD_PAGE, RESET_PASSWORD_PAGE)),
+                        UsernamePasswordAuthenticationFilter.class
+                )
+                .addFilterBefore(
+                        new LoginLockFilter(LOGIN_PAGE, USERNAME_PARAMETER, loginAttemptService, loginFailureHandler),
+                        UsernamePasswordAuthenticationFilter.class
                 )
                 .oauth2Login(oauth2 -> oauth2
                         .loginPage(LOGIN_PAGE)

@@ -430,3 +430,36 @@ input.input-error:focus {
     min-height: 1.45rem;
   }
 }
+
+.forgot-link {
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.account-section {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.account-section summary {
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--text-label);
+}
+
+.account-section[open] summary {
+  margin-bottom: 1rem;
+}
+
+.section-info {
+  margin-bottom: 1rem;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.logout-form {
+  margin-top: 1.5rem;
+}

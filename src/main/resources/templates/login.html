@@ -19,6 +19,7 @@
         <div class="error-msg" role="alert" th:if="${loginError}" th:text="#{${loginError}}">Nieprawidłowy login lub hasło.</div>
         <div class="success-msg" role="status" th:if="${param.registered}" th:text="#{login.info.registered}">Konto zostało utworzone.</div>
         <div class="success-msg" role="status" th:if="${param.logout}" th:text="#{login.info.logout}">Wylogowano pomyślnie.</div>
+        <div class="success-msg" role="status" th:if="${param.passwordReset}" th:text="#{login.info.passwordReset}">Hasło zostało zmienione.</div>
 
         <form th:action="@{/login}" method="post">
             <div class="form-group">
@@ -33,6 +34,7 @@
 
             <p class="form-footer-info"><span class="required-star">*</span> Pola obowiązkowe</p>
             <button type="submit" class="btn btn-primary">Zaloguj się</button>
+            <p class="forgot-link"><a th:href="@{/forgot-password}" class="link" th:text="#{login.forgotPassword}">Nie pamiętasz hasła?</a></p>
         </form>
 
         <div class="divider"><span>lub</span></div>

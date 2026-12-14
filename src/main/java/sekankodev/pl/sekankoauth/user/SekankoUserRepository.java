@@ -4,6 +4,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -13,18 +14,43 @@ import java.util.UUID;
 
 @Repository
 public interface SekankoUserRepository extends JpaRepository<SekankoUser, UUID> {
+    /**
+     * Case-insensitive (logins are unique regardless of letter case); matches the index on lower(login).
+     */
     @EntityGraph(attributePaths = "roles")
-    Optional<SekankoUser> findByLogin(String login);
+    @Query("SELECT u FROM SekankoUser u WHERE lower(u.login) = lower(:login)")
+    Optional<SekankoUser> findByLogin(@Param("login") String login);
+
     boolean existsByUsername(String username);
-    boolean existsByEmail(String email);
-    boolean existsByLogin(String login);
+
+    /**
+     * Only a verified address belongs to an account; unverified ones may repeat.
+     */
+    boolean existsByEmailAndEmailVerifiedTrue(String email);
+
+    boolean existsByEmailAndEmailVerifiedTrueAndIdNot(String email, UUID id);
+
+    /**
+     * Account that owns the address (verified), for the password reset.
+     */
+    Optional<SekankoUser> findByEmailAndEmailVerifiedTrue(String email);
 
     @Query("""
             SELECT CASE WHEN COUNT(u) > 0 THEN true ELSE false END
             FROM SekankoUser u
-            WHERE u.login = :login
+            WHERE lower(u.login) = lower(:login)
+            """)
+    boolean existsByLogin(@Param("login") String login);
+
+    /**
+     * Login (case-insensitive), username or verified e-mail already taken.
+     */
+    @Query("""
+            SELECT CASE WHEN COUNT(u) > 0 THEN true ELSE false END
+            FROM SekankoUser u
+            WHERE lower(u.login) = lower(:login)
                OR u.username = :username
-               OR u.email = :email
+               OR (u.email = :email AND u.emailVerified = true)
             """)
     boolean existsByLoginOrUsernameOrEmail(
        @Param("login") String login,
@@ -41,4 +67,18 @@ public interface SekankoUserRepository extends JpaRepository<SekankoUser, UUID> 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM SekankoUser u WHERE u.id = :id")
     Optional<SekankoUser> findByIdForUpdate(@Param("id") UUID id);
+
+    /**
+     * Removes an address confirmed by {@code ownerId} from every other account, where it can only be unverified
+     * (current or pending address). Pending changes of the owner are flushed first.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            UPDATE SekankoUser u
+            SET u.email = CASE WHEN u.email = :email THEN NULL ELSE u.email END,
+                u.pendingEmail = CASE WHEN u.pendingEmail = :email THEN NULL ELSE u.pendingEmail END
+            WHERE u.id <> :ownerId
+              AND ((u.email = :email AND u.emailVerified = false) OR u.pendingEmail = :email)
+            """)
+    int releaseUnverifiedEmail(@Param("email") String email, @Param("ownerId") UUID ownerId);
 }

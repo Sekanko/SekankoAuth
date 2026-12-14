@@ -271,7 +271,7 @@ class UserRegistrationServiceTest {
             assertThat(service.findOrRegisterDiscordUser(profile)).isSameAs(existing);
 
             verify(userRepo, never()).saveAndFlush(any());
-            verify(userRepo, never()).existsByEmail(any());
+            verify(userRepo, never()).existsByEmailAndEmailVerifiedTrue(any());
             verifyNoInteractions(passwordEncoder, roleService, eventPublisher);
         }
 
@@ -317,7 +317,7 @@ class UserRegistrationServiceTest {
 
             service.findOrRegisterDiscordUser(profile);
 
-            verify(userRepo).existsByEmail("neo@example.com");
+            verify(userRepo).existsByEmailAndEmailVerifiedTrue("neo@example.com");
         }
 
         @ParameterizedTest
@@ -333,13 +333,13 @@ class UserRegistrationServiceTest {
             assertThat(savedUser.getValue().getEmail()).isNull();
             assertThat(savedUser.getValue().isEmailVerified()).isFalse();
             assertThat(savedUser.getValue().getAvatarUrl()).isNull();
-            verify(userRepo, never()).existsByEmail(any());
+            verify(userRepo, never()).existsByEmailAndEmailVerifiedTrue(any());
         }
 
         @Test
         void rejectsEmailUsedByAnotherAccount() {
             when(userRepo.findByDiscordId("123456")).thenReturn(Optional.empty());
-            when(userRepo.existsByEmail("neo@example.com")).thenReturn(true);
+            when(userRepo.existsByEmailAndEmailVerifiedTrue("neo@example.com")).thenReturn(true);
 
             assertThatThrownBy(() -> service.findOrRegisterDiscordUser(profile))
                     .isInstanceOf(DiscordEmailAlreadyInUseException.class)

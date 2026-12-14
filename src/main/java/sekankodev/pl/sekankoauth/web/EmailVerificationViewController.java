@@ -39,6 +39,7 @@ public class EmailVerificationViewController {
             case VERIFIED -> "verify.result.verified";
             case EXPIRED -> "verify.result.expired";
             case INVALID -> "verify.result.invalid";
+            case EMAIL_TAKEN -> "verify.result.emailTaken";
         });
         redirectAttributes.addFlashAttribute("verificationSuccess", status == VerifyStatus.VERIFIED);
         return "redirect:" + RESULT_PATH;

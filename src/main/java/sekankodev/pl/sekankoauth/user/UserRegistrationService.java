@@ -2,6 +2,7 @@ package sekankodev.pl.sekankoauth.user;
 
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -36,7 +37,11 @@ public class UserRegistrationService {
     /**
      * Publishes {@link UserRegisteredEvent} when the account has an e-mail address (it needs verification).
      *
-     * @throws UserAlreadyExistsException when the login, username or e-mail is taken
+     * An e-mail address only counts as taken once its owner has verified it, so an address typed in by someone
+     * else does not lock the real owner out.
+     *
+     * @throws UserAlreadyExistsException when the login (case-insensitive), username or verified e-mail is taken,
+     *                                    or the login uses the prefix reserved for Discord accounts
      */
     @Transactional
     public void register(RegisterRequest request) {
@@ -44,7 +49,8 @@ public class UserRegistrationService {
         String username = StringUtils.isBlank(request.username()) ? login : request.username().strip();
         String email = EmailNormalizer.normalize(request.email());
 
-        if (userRepo.existsByLoginOrUsernameOrEmail(login, username, email)) {
+        if (Strings.CI.startsWith(login, DISCORD_LOGIN_PREFIX)
+                || userRepo.existsByLoginOrUsernameOrEmail(login, username, email)) {
             throw new UserAlreadyExistsException();
         }
 
@@ -72,7 +78,9 @@ public class UserRegistrationService {
      * roles loaded. The local login is technical ({@code discord_<id>}) and the password random, so the account
      * cannot be used with the login form.
      *
-     * @throws DiscordEmailAlreadyInUseException when the Discord e-mail already belongs to another account
+     * A verified Discord e-mail claims the address: it is removed from other accounts where it was not verified.
+     *
+     * @throws DiscordEmailAlreadyInUseException when the Discord e-mail is verified on another account
      */
     @Transactional
     public SekankoUser findOrRegisterDiscordUser(DiscordProfile profile) {
@@ -82,7 +90,7 @@ public class UserRegistrationService {
 
     private SekankoUser registerDiscordUser(DiscordProfile profile) {
         String email = EmailNormalizer.normalize(profile.verifiedEmail());
-        if (email != null && userRepo.existsByEmail(email)) {
+        if (email != null && userRepo.existsByEmailAndEmailVerifiedTrue(email)) {
             throw new DiscordEmailAlreadyInUseException();
         }
         String username = userRepo.existsByUsername(profile.username())
@@ -100,7 +108,11 @@ public class UserRegistrationService {
                 .setPassword(passwordEncoder.encode(UUID.randomUUID().toString()))
                 .setEnabled(true)
                 .setRoles(baseRoles());
-        return userRepo.saveAndFlush(newUser);
+        SekankoUser saved = userRepo.saveAndFlush(newUser);
+        if (email != null) {
+            userRepo.releaseUnverifiedEmail(email, saved.getId());
+        }
+        return saved;
     }
 
     private Set<Role> baseRoles() {

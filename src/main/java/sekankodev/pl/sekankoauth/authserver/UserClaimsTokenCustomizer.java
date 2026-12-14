@@ -56,6 +56,13 @@ public class UserClaimsTokenCustomizer implements OAuth2TokenCustomizer<JwtEncod
             throw new OAuth2AuthenticationException(
                     new OAuth2Error(OAuth2ErrorCodes.INVALID_GRANT, "Account is disabled", null));
         }
+        if (user.verificationOverdue()) {
+            // the user can still log in to the account page, but not into client applications
+            log.info("Refused to issue {} for account '{}' with an overdue e-mail verification (client '{}')",
+                    context.getTokenType().getValue(), login, context.getRegisteredClient().getClientId());
+            throw new OAuth2AuthenticationException(
+                    new OAuth2Error(OAuth2ErrorCodes.INVALID_GRANT, "E-mail address verification required", null));
+        }
 
         context.getClaims().claims(claims -> {
             claims.put("sub", user.id().toString());
