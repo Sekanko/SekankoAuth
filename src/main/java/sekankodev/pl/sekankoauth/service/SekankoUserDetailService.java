@@ -91,12 +91,12 @@ public class SekankoUserDetailService implements UserDetailsService {
             String discordId,
             String discordUsername,
             String globalName,
-            String email,
+            String verifiedEmail,
             String avatar,
             Map<String, Object> attributes
     ) {
         SekankoUser user = userRepo.findByDiscordId(discordId).orElseGet(() -> {
-            String normalizedEmail = EmailNormalizer.normalize(email);
+            String normalizedEmail = EmailNormalizer.normalize(verifiedEmail);
             if (normalizedEmail != null && userRepo.existsByEmail(normalizedEmail)) {
                 throw new DiscordEmailAlreadyInUseException();
             }
@@ -107,8 +107,8 @@ public class SekankoUserDetailService implements UserDetailsService {
                     .setDiscordId(discordId)
                     .setUsername(username)
                     .setNickname(globalName)
-                    .setEmail(email)
-                    .setEmailVerified(email != null)
+                    .setEmail(normalizedEmail)
+                    .setEmailVerified(normalizedEmail != null)
                     .setAvatarUrl(avatar)
                     .setLogin("discord_" + discordId)
                     .setPassword(passwordEncoder.encode(UUID.randomUUID().toString()))

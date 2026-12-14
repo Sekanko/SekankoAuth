@@ -41,14 +41,19 @@ public class DiscordOAuth2Service implements OAuth2UserService<OAuth2UserRequest
         String username = oAuth2User.getAttribute("username");
         String global_name = oAuth2User.getAttribute("global_name");
         String email = oAuth2User.getAttribute("email");
+        Boolean emailVerified = oAuth2User.getAttribute("verified");
         String avatar = oAuth2User.getAttribute("avatar");
 
         if (StringUtils.isAnyBlank(id, username)) {
             throw authError(INVALID_USER_INFO, "Discord did not return required user data (id, username)", null);
         }
 
+        // An unverified Discord e-mail is not proof of ownership: storing it would let anyone squat on
+        // someone else's address (unique column) and expose it to clients as email_verified.
+        String verifiedEmail = Boolean.TRUE.equals(emailVerified) ? email : null;
+
         try {
-            return userDetailsService.loadOrRegisterFromDiscord(id, username, global_name, email, avatar, attributes);
+            return userDetailsService.loadOrRegisterFromDiscord(id, username, global_name, verifiedEmail, avatar, attributes);
         } catch (DiscordEmailAlreadyInUseException e) {
             throw authError(EMAIL_IN_USE, e.getMessage(), e);
         } catch (DataIntegrityViolationException e) {
