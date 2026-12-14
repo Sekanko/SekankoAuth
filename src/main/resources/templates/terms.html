@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SekankoAuth - Regulamin</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <!-- after changing the content change sekanko.terms.version (shown below as the update date) -->
+    <div class="auth-card wide-card legal-content">
+        <div class="header">
+            <h1>Regulamin serwisu sekankodev.pl</h1>
+            <p class="subtitle" th:text="|Data ostatniej aktualizacji: ${termsVersion}|">Data ostatniej aktualizacji: 2026-12-15</p>
+        </div>
+
+        <h2>§ 1. Postanowienia ogólne</h2>
+        <ol>
+            <li>Regulamin określa zasady korzystania z serwisu dostępnego pod adresem sekankodev.pl (dalej: „Serwis”),
+                pełniącego funkcję centralnego systemu kont i logowania (dostawcy tożsamości OAuth2 / OpenID Connect),
+                oraz z powiązanych z nim aplikacji internetowych udostępnianych w subdomenach domeny sekankodev.pl,
+                do których logowanie odbywa się przez Serwis (dalej: „Aplikacje Powiązane”).</li>
+            <li>Usługodawcą i administratorem Serwisu jest osoba fizyczna nieprowadząca działalności gospodarczej:
+                Oskar Tarka, kontakt elektroniczny: <a class="link" th:href="|mailto:${contactEmail}|" th:text="${contactEmail}">kontakt</a>
+                (dalej: „Usługodawca”).</li>
+            <li>Regulamin jest regulaminem, o którym mowa w art. 8 ustawy z dnia 18 lipca 2002 r. o świadczeniu usług
+                drogą elektroniczną. Jest dostępny nieodpłatnie pod adresem sekankodev.pl/regulamin w formie, która
+                umożliwia jego pobranie, utrwalenie i wydrukowanie.</li>
+            <li>Założenie Konta wymaga zapoznania się z Regulaminem i jego akceptacji. Z chwilą założenia Konta zostaje
+                zawarta umowa o świadczenie usług drogą elektroniczną na czas nieokreślony.</li>
+            <li>Zasady przetwarzania danych osobowych opisuje
+                <a class="link" th:href="@{/polityka-prywatnosci}">Polityka prywatności</a>.</li>
+        </ol>
+
+        <h2>§ 2. Charakter Serwisu i Aplikacji Powiązanych</h2>
+        <ol>
+            <li>Serwis oraz Aplikacje Powiązane mają charakter niekomercyjny, hobbystyczny i edukacyjny. Korzystanie
+                z nich jest bezpłatne.</li>
+            <li>Usługodawca dokłada starań, aby Serwis działał poprawnie, jednak nie gwarantuje jego nieprzerwanej
+                dostępności ani bezbłędnego działania.</li>
+            <li>Usługodawca może:
+                <ul>
+                    <li>czasowo wyłączać Serwis lub wybrane Aplikacje Powiązane w celu konserwacji lub wprowadzania zmian,</li>
+                    <li>zmieniać funkcjonalność Aplikacji Powiązanych, resetować zapisane w nich dane testowe lub
+                        zakończyć działanie wybranej Aplikacji Powiązanej.</li>
+                </ul>
+                O zakończeniu działania całego Serwisu Usługodawca poinformuje Użytkowników z wyprzedzeniem co najmniej
+                14 dni, wiadomością e-mail na potwierdzony adres przypisany do Konta.</li>
+            <li>Postanowienia Regulaminu nie wyłączają ani nie ograniczają odpowiedzialności Usługodawcy w zakresie,
+                w jakim nie może ona zostać wyłączona lub ograniczona na podstawie bezwzględnie obowiązujących
+                przepisów prawa, w szczególności przepisów chroniących konsumentów.</li>
+        </ol>
+
+        <h2>§ 3. Wymagania techniczne</h2>
+        <ol>
+            <li>Do korzystania z Serwisu i Aplikacji Powiązanych niezbędne są:
+                <ul>
+                    <li>urządzenie z dostępem do Internetu,</li>
+                    <li>aktualna przeglądarka internetowa obsługująca połączenia szyfrowane (HTTPS) i pliki cookies
+                        (niezbędne do utrzymania sesji logowania),</li>
+                    <li>aktywny adres e-mail lub konto w serwisie Discord (przy logowaniu przez Discord).</li>
+                </ul>
+            </li>
+        </ol>
+
+        <h2>§ 4. Konto i logowanie</h2>
+        <ol>
+            <li>Konto w Serwisie (dalej: „Konto”) umożliwia logowanie się do Aplikacji Powiązanych za pomocą
+                protokołu OAuth2 / OpenID Connect.</li>
+            <li>Konto można założyć:
+                <ul>
+                    <li>formularzem rejestracji w Serwisie (login, nazwa użytkownika, adres e-mail, hasło), albo</li>
+                    <li>logując się kontem w serwisie zewnętrznym Discord.</li>
+                </ul>
+            </li>
+            <li>Osoba, która nie ukończyła 16 lat, może założyć Konto wyłącznie za zgodą przedstawiciela ustawowego.</li>
+            <li>Adres e-mail podany przy rejestracji należy potwierdzić linkiem wysłanym w wiadomości e-mail. Do czasu
+                potwierdzenia, nie dłużej jednak niż przez 7 dni od założenia Konta, można korzystać z Aplikacji
+                Powiązanych; po tym czasie logowanie do nich jest możliwe dopiero po potwierdzeniu adresu.</li>
+            <li>Przy pierwszym logowaniu do danej Aplikacji Powiązanej Użytkownik jest informowany o zakresie danych,
+                które zostaną jej przekazane, i może odmówić ich przekazania.</li>
+            <li>Użytkownik zobowiązuje się podawać prawdziwe dane, chronić hasło przed osobami trzecimi i nie
+                udostępniać im swojego Konta.</li>
+        </ol>
+
+        <h2>§ 5. Zasady korzystania z Serwisu</h2>
+        <ol>
+            <li>Użytkownik korzysta z Serwisu i Aplikacji Powiązanych zgodnie z prawem, dobrymi obyczajami
+                i ich przeznaczeniem.</li>
+            <li>Zabronione jest w szczególności:
+                <ul>
+                    <li>podejmowanie prób przełamania zabezpieczeń, prowadzenie testów penetracyjnych bez uprzedniej
+                        zgody Usługodawcy wyrażonej w formie pisemnej lub elektronicznej oraz zakłócanie działania
+                        Serwisu,</li>
+                    <li>korzystanie z mechanizmów automatyzujących (botów, skryptów) w sposób obciążający Serwis,</li>
+                    <li>dostarczanie treści o charakterze bezprawnym, obraźliwych, naruszających prawa osób trzecich
+                        lub zawierających złośliwe oprogramowanie.</li>
+                </ul>
+            </li>
+            <li>W razie naruszenia Regulaminu Usługodawca może zablokować Konto. Przy rażącym lub powtarzającym się
+                naruszeniu Usługodawca może rozwiązać umowę i usunąć Konto. Użytkownik zostanie poinformowany o blokadzie
+                lub usunięciu Konta i jego przyczynie wiadomością e-mail, o ile Konto ma przypisany adres e-mail.</li>
+        </ol>
+
+        <h2>§ 6. Własność intelektualna</h2>
+        <ol>
+            <li>Oprogramowanie, układ graficzny i materiały zamieszczone w Serwisie podlegają ochronie prawnej, chyba że
+                zostały udostępnione na odrębnej licencji (np. open-source).</li>
+            <li>Nazwy i znaki towarowe podmiotów trzecich (w tym Discord) należą do ich właścicieli i są używane
+                wyłącznie w celach informacyjnych i integracyjnych.</li>
+        </ol>
+
+        <h2>§ 7. Usunięcie Konta</h2>
+        <ol>
+            <li>Użytkownik może w każdej chwili rozwiązać umowę, usuwając Konto na stronie Konta albo wysyłając
+                prośbę o jego usunięcie na adres
+                <a class="link" th:href="|mailto:${contactEmail}|" th:text="${contactEmail}">kontakt</a>.</li>
+            <li>Usunięcie Konta jest nieodwracalne. Skutkuje wylogowaniem ze wszystkich urządzeń, unieważnieniem
+                dostępu przyznanego Aplikacjom Powiązanym i utratą możliwości logowania się do nich przez Serwis.</li>
+        </ol>
+
+        <h2>§ 8. Reklamacje</h2>
+        <ol>
+            <li>Reklamacje dotyczące działania Serwisu można zgłaszać na adres
+                <a class="link" th:href="|mailto:${contactEmail}|" th:text="${contactEmail}">kontakt</a>.
+                Zgłoszenie powinno zawierać login lub adres e-mail przypisany do Konta oraz opis problemu.</li>
+            <li>Usługodawca rozpatruje reklamację w terminie 14 dni od jej otrzymania i odpowiada na adres e-mail,
+                z którego ją wysłano.</li>
+        </ol>
+
+        <h2 id="aplikacje">§ 9. Aplikacje Powiązane</h2>
+        <ol>
+            <li>Poniżej wymieniono Aplikacje Powiązane wraz z zasadami szczegółowymi korzystania z każdej z nich.
+                Każda Aplikacja Powiązana zawiera odnośnik do swojego punktu w tym paragrafie.</li>
+            <li>Do korzystania z Aplikacji Powiązanych stosuje się postanowienia całego Regulaminu. Zasady
+                szczegółowe danej aplikacji uzupełniają Regulamin; w razie sprzeczności w zakresie tej aplikacji
+                pierwszeństwo mają zasady szczegółowe.</li>
+            <li>Konto służy do logowania do Aplikacji Powiązanych. Dane i treści zapisane w danej aplikacji są
+                przechowywane przez tę aplikację; zakończenie jej działania (§ 2 ust. 3) może oznaczać ich usunięcie.</li>
+            <li>Za naruszenie zasad szczegółowych danej aplikacji Usługodawca może ograniczyć lub odebrać dostęp do
+                tej aplikacji bez blokowania Konta. Postanowienia § 5 ust. 3 o informowaniu Użytkownika stosuje się
+                odpowiednio.</li>
+            <li>Dodanie nowej Aplikacji Powiązanej lub zmiana zasad szczegółowych jest zmianą Regulaminu (§ 10).</li>
+        </ol>
+
+        <!--/*
+            Template of an application (copy it for each new one, the id is the anchor the application links to:
+            /regulamin#<id>). Add the same id to the "Aplikacje Powiązane" section of privacy-policy.html.
+
+        <section class="legal-app" id="app-id">
+            <h3>Nazwa aplikacji (adres.sekankodev.pl)</h3>
+            <p>Krótki opis: do czego służy aplikacja.</p>
+            <ol>
+                <li>Zasady szczegółowe, np. dozwolone treści, moderacja, limity.</li>
+            </ol>
+        </section>
+        */-->
+
+        <section class="legal-app" id="sekanko-hub">
+            <h3>Sekanko Hub ([adres aplikacji])</h3>
+            <p>[Opis aplikacji do uzupełnienia.]</p>
+            <ol>
+                <li>[Zasady szczegółowe do uzupełnienia; jeśli aplikacja nie ma własnych zasad: „Do aplikacji
+                    stosuje się wyłącznie postanowienia Regulaminu.”]</li>
+            </ol>
+        </section>
+
+        <h2>§ 10. Zmiany Regulaminu i postanowienia końcowe</h2>
+        <ol>
+            <li>Usługodawca może zmienić Regulamin z ważnych przyczyn, w szczególności przy dodaniu nowych Aplikacji
+                Powiązanych, zmianie funkcjonalności Serwisu lub zmianie przepisów prawa.</li>
+            <li>O zmianie Regulaminu Użytkownik zostanie poinformowany co najmniej 14 dni przed jej wejściem w życie,
+                wiadomością e-mail lub komunikatem przy logowaniu. Użytkownik, który nie akceptuje zmian, może przed
+                ich wejściem w życie usunąć Konto (§ 7).</li>
+            <li>Aktualna wersja Regulaminu jest zawsze dostępna pod adresem sekankodev.pl/regulamin.</li>
+            <li>W sprawach nieuregulowanych Regulaminem zastosowanie ma prawo polskie. Wybór prawa polskiego nie
+                pozbawia konsumenta ochrony przysługującej mu na podstawie bezwzględnie obowiązujących przepisów
+                prawa państwa jego zwykłego pobytu.</li>
+        </ol>
+
+        <p class="footer-text">
+            <a th:href="@{/polityka-prywatnosci}" class="link">Polityka prywatności</a> ·
+            <a th:href="@{/login}" class="link">Wróć do logowania</a>
+        </p>
+    </div>
+</body>
+</html>

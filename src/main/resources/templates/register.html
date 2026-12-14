@@ -44,11 +44,13 @@
 
             <div class="form-group">
                 <label class="checkbox-group">
-                    <input id="register-terms" type="checkbox" name="terms" th:checked="${param.terms != null}" required>
+                    <input id="register-terms" type="checkbox" name="terms" value="true" th:checked="*{terms} == true" required>
                     <span class="checkbox-text">
-                        Akceptuję <a href="/regulamin" th:href="@{/regulamin}" target="_blank">Regulamin</a> SekankoAuth.<span class="required-star">*</span>
+                        Akceptuję <a href="/regulamin" th:href="@{/regulamin}" target="_blank">Regulamin</a> SekankoAuth
+                        i zapoznałem się z <a href="/polityka-prywatnosci" th:href="@{/polityka-prywatnosci}" target="_blank">Polityką prywatności</a>.<span class="required-star">*</span>
                     </span>
                 </label>
+                <p class="field-error" th:if="${#fields.hasErrors('terms')}" th:errors="*{terms}">Zaakceptuj regulamin.</p>
             </div>
 
             <p class="form-footer-info"><span class="required-star">*</span> Pola obowiązkowe</p>

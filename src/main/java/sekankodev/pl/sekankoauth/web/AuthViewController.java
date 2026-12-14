@@ -63,7 +63,7 @@ public class AuthViewController {
         if (isLoggedIn(authentication)) {
             return REDIRECT_TO_ACCOUNT;
         }
-        model.addAttribute(REGISTER_FORM, new RegisterRequest(null, null, null, null));
+        model.addAttribute(REGISTER_FORM, new RegisterRequest(null, null, null, null, false));
         return "register";
     }
 

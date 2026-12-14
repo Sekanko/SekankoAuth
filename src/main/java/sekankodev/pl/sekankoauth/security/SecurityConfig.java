@@ -1,5 +1,6 @@
 package sekankodev.pl.sekankoauth.security;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -12,6 +13,9 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.oauth2.server.authorization.OAuth2AuthorizationServerConfigurer;
+import org.springframework.security.config.annotation.web.configurers.SessionManagementConfigurer;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -31,6 +35,7 @@ import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.session.HttpSessionEventPublisher;
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
 import sekankodev.pl.sekankoauth.authserver.EmailVerificationRequiredFilter;
 import sekankodev.pl.sekankoauth.authserver.OidcLogoutHandler;
@@ -56,13 +61,17 @@ import java.util.Set;
 @EnableWebSecurity
 @EnableConfigurationProperties(RateLimitProperties.class)
 public class SecurityConfig {
+    @Value("${sekanko.admin.role}")
+    private String adminRole;
+
     private static final String LOGIN_PAGE = "/login";
     private static final String REGISTER_PAGE = "/register";
     private static final String FORGOT_PASSWORD_PAGE = "/forgot-password";
     private static final String RESET_PASSWORD_PAGE = "/reset-password";
     private static final String USERNAME_PARAMETER = "username";
+    private static final String SESSION_EXPIRED_URL = LOGIN_PAGE + "?expired";
     private static final String[] PUBLIC_PATHS = {
-            "/", LOGIN_PAGE, REGISTER_PAGE, "/regulamin", "/verify-email", "/verify-email/result",
+            "/", LOGIN_PAGE, REGISTER_PAGE, "/regulamin", "/polityka-prywatnosci", "/verify-email", "/verify-email/result",
             FORGOT_PASSWORD_PAGE, RESET_PASSWORD_PAGE,
             "/css/**", "/js/**", "/favicon.ico", "/error"
     };
@@ -76,7 +85,8 @@ public class SecurityConfig {
             OidcUserInfoService oidcUserInfoService,
             UserQueryService userQueryService,
             AuthorizationServerSettings authorizationServerSettings,
-            OidcLogoutHandler oidcLogoutHandler
+            OidcLogoutHandler oidcLogoutHandler,
+            SessionRegistry sessionRegistry
     ) {
         OAuth2AuthorizationServerConfigurer authorizationServerConfigurer = new OAuth2AuthorizationServerConfigurer();
         OidcLogoutAuthenticationSuccessHandler logoutSuccessHandler = new OidcLogoutAuthenticationSuccessHandler();
@@ -100,6 +110,8 @@ public class SecurityConfig {
                 )
                 .requestCache(cache -> cache.requestCache(requestCache))
                 .securityContext(context -> context.securityContextRepository(securityContextRepository))
+                // an expired session (password changed, account blocked) must not authorize client applications
+                .sessionManagement(session -> trackSessions(session, sessionRegistry))
                 // lets /userinfo (and other OIDC endpoints) accept the access token as a Bearer token
                 .oauth2ResourceServer(resourceServer -> resourceServer.jwt(Customizer.withDefaults()))
                 // after the security context is loaded, before the authorization endpoint filter
@@ -127,16 +139,19 @@ public class SecurityConfig {
             DiscordLoginSuccessHandler discordLoginSuccessHandler,
             DiscordLoginFailureHandler discordLoginFailureHandler,
             RateLimitProperties rateLimitProperties,
-            LoginAttemptService loginAttemptService
+            LoginAttemptService loginAttemptService,
+            SessionRegistry sessionRegistry
     ) {
         AuthenticationFailureHandler loginFailureHandler = new SimpleUrlAuthenticationFailureHandler(LOGIN_PAGE + "?error");
         return http
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(PUBLIC_PATHS).permitAll()
+                        .requestMatchers("/admin/**").hasAuthority(adminRole)
                         .anyRequest().authenticated()
                 )
                 .requestCache(cache -> cache.requestCache(requestCache))
                 .securityContext(context -> context.securityContextRepository(securityContextRepository))
+                .sessionManagement(session -> trackSessions(session, sessionRegistry))
                 .formLogin(form -> form
                         .loginPage(LOGIN_PAGE)
                         .loginProcessingUrl(LOGIN_PAGE)
@@ -161,6 +176,35 @@ public class SecurityConfig {
                         .permitAll()
                 )
                 .build();
+    }
+
+    /**
+     * Registers every login in the {@link SessionRegistry} (no limit on the number of sessions), so the sessions
+     * of a user can be expired after a password change, blocking or deletion
+     * ({@link sekankodev.pl.sekankoauth.security.session.AccessRevocationListener}). An expired session is logged out
+     * on its next request.
+     */
+    private static void trackSessions(SessionManagementConfigurer<HttpSecurity> session, SessionRegistry sessionRegistry) {
+        session.sessionConcurrency(concurrency -> concurrency
+                .maximumSessions(-1)
+                .sessionRegistry(sessionRegistry)
+                .expiredUrl(SESSION_EXPIRED_URL));
+    }
+
+    /**
+     * In memory: sessions are not shared between instances either.
+     */
+    @Bean
+    public SessionRegistry sessionRegistry() {
+        return new SessionRegistryImpl();
+    }
+
+    /**
+     * Tells the {@link SessionRegistry} about ended and renamed sessions (logout, timeout, session fixation protection).
+     */
+    @Bean
+    public HttpSessionEventPublisher httpSessionEventPublisher() {
+        return new HttpSessionEventPublisher();
     }
 
     /**

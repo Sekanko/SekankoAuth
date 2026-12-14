@@ -470,3 +470,98 @@ input.input-error:focus {
   font-weight: 500;
   color: var(--text-label);
 }
+
+.wide-card {
+  max-width: 60rem;
+}
+
+.admin-search {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.admin-search input {
+  flex: 1;
+}
+
+.admin-search .btn {
+  width: auto;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.admin-table th,
+.admin-table td {
+  padding: 0.5rem;
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--border);
+}
+
+.admin-table th {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.admin-tag {
+  display: inline-block;
+  margin-left: 0.25rem;
+  padding: 0 0.4rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.btn-small {
+  width: auto;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.8rem;
+}
+
+.btn-danger {
+  color: #fff;
+  background-color: var(--danger);
+}
+
+.legal-content h2 {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 1rem;
+}
+
+.legal-content p,
+.legal-content li {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.legal-content ul,
+.legal-content ol {
+  padding-left: 1.25rem;
+}
+
+.legal-content h3 {
+  margin: 1rem 0 0.25rem;
+  font-size: 0.95rem;
+}
+
+/* anchors linked from the applications (/regulamin#<id>) */
+.legal-content [id] {
+  scroll-margin-top: 1rem;
+}
+
+.legal-app {
+  margin: 0.75rem 0;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--legal-muted);
+}
+
+.legal-content li > ul {
+  margin: 0.25rem 0;
+}

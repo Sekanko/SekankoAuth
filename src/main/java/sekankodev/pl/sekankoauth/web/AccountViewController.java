@@ -1,11 +1,13 @@
 package sekankodev.pl.sekankoauth.web;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.propertyeditors.StringTrimmerEditor;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -14,12 +16,15 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import sekankodev.pl.sekankoauth.discord.DiscordAccountService;
 import sekankodev.pl.sekankoauth.discord.DiscordLinkRequest;
 import sekankodev.pl.sekankoauth.emailverification.EmailVerificationService;
 import sekankodev.pl.sekankoauth.emailverification.EmailVerificationService.EmailChangeResult;
 import sekankodev.pl.sekankoauth.emailverification.EmailVerificationService.ResendResult;
+import sekankodev.pl.sekankoauth.user.AccountDeletionService;
+import sekankodev.pl.sekankoauth.user.AccountDeletionService.DeletionResult;
 import sekankodev.pl.sekankoauth.user.PasswordChangeService;
 import sekankodev.pl.sekankoauth.user.PasswordChangeService.PasswordChangeResult;
 import sekankodev.pl.sekankoauth.user.UserQueryService;
@@ -45,6 +50,7 @@ public class AccountViewController {
     static final String CANCEL_EMAIL_CHANGE_URL = CHANGE_EMAIL_URL + "/cancel";
     static final String LINK_DISCORD_URL = ACCOUNT_URL + "/discord/link";
     static final String UNLINK_DISCORD_URL = ACCOUNT_URL + "/discord/unlink";
+    static final String DELETE_ACCOUNT_URL = ACCOUNT_URL + "/delete";
     static final String DISCORD_AUTHORIZATION_URL = "/oauth2/authorization/discord";
 
     static final String PASSWORD_FORM = "passwordForm";
@@ -58,6 +64,10 @@ public class AccountViewController {
     private final EmailVerificationService emailVerificationService;
     private final PasswordChangeService passwordChangeService;
     private final DiscordAccountService discordAccountService;
+    private final AccountDeletionService accountDeletionService;
+
+    @Value("${sekanko.admin.role}")
+    private String adminRole;
 
     @Value("${sekanko.mail.time-zone}")
     private ZoneId timeZone;
@@ -69,7 +79,7 @@ public class AccountViewController {
 
     @GetMapping(ACCOUNT_URL)
     public String account(Authentication authentication, Model model) {
-        fillModel(authentication.getName(), model);
+        fillModel(authentication, model);
         return VIEW;
     }
 
@@ -108,7 +118,7 @@ public class AccountViewController {
             }
         }
         model.addAttribute("openSection", "password");
-        fillModel(authentication.getName(), model);
+        fillModel(authentication, model);
         return VIEW;
     }
 
@@ -143,7 +153,7 @@ public class AccountViewController {
             }
         }
         model.addAttribute("openSection", "email");
-        fillModel(authentication.getName(), model);
+        fillModel(authentication, model);
         return VIEW;
     }
 
@@ -176,10 +186,40 @@ public class AccountViewController {
     }
 
     /**
+     * Deletes the account and logs out this session (the other sessions are expired by the deletion event).
+     */
+    @PostMapping(DELETE_ACCOUNT_URL)
+    public String deleteAccount(
+            Authentication authentication,
+            @RequestParam(required = false) String currentPassword,
+            @RequestParam(required = false) String confirmation,
+            HttpServletRequest request,
+            HttpServletResponse response,
+            RedirectAttributes redirectAttributes
+    ) {
+        DeletionResult result = accountDeletionService.deleteAccount(authentication.getName(), currentPassword, confirmation);
+        if (result == DeletionResult.DELETED) {
+            new SecurityContextLogoutHandler().logout(request, response, authentication);
+            return "redirect:/login?deleted";
+        }
+        redirectAttributes.addFlashAttribute("accountMessage", switch (result) {
+            case WRONG_PASSWORD -> "account.error.wrongPassword";
+            case WRONG_CONFIRMATION -> "account.delete.wrongConfirmation";
+            default -> "account.delete.failed";
+        });
+        redirectAttributes.addFlashAttribute("accountSuccess", false);
+        redirectAttributes.addFlashAttribute("openSection", "delete");
+        return REDIRECT_TO_ACCOUNT;
+    }
+
+    /**
      * Forms already in the model (rendered again with errors) are kept.
      */
-    private void fillModel(String login, Model model) {
-        AccountSummary account = userQueryService.getAccountSummary(login);
+    private void fillModel(Authentication authentication, Model model) {
+        AccountSummary account = userQueryService.getAccountSummary(authentication.getName());
+        model.addAttribute("isAdmin", authentication.getAuthorities().stream()
+                .anyMatch(authority -> adminRole.equals(authority.getAuthority())));
+        model.addAttribute("deletionPhrase", AccountDeletionService.CONFIRMATION_PHRASE);
         model.addAttribute("account", account);
         model.addAttribute("displayName", account.displayName());
         model.addAttribute("unverifiedEmail", account.unverifiedEmail());

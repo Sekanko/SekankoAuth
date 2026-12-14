@@ -20,6 +20,8 @@
         <div class="success-msg" role="status" th:if="${param.registered}" th:text="#{login.info.registered}">Konto zostało utworzone.</div>
         <div class="success-msg" role="status" th:if="${param.logout}" th:text="#{login.info.logout}">Wylogowano pomyślnie.</div>
         <div class="success-msg" role="status" th:if="${param.passwordReset}" th:text="#{login.info.passwordReset}">Hasło zostało zmienione.</div>
+        <div class="notice-msg" role="status" th:if="${param.expired}" th:text="#{login.info.expired}">Sesja wygasła.</div>
+        <div class="success-msg" role="status" th:if="${param.deleted}" th:text="#{login.info.deleted}">Konto zostało usunięte.</div>
 
         <form th:action="@{/login}" method="post">
             <div class="form-group">
@@ -46,7 +48,8 @@
 
         <p class="discord-legal">
             Kontynuując logowanie przez Discord, akceptujesz
-            <a th:href="@{/regulamin}">regulamin serwisu SekankoAuth</a>.
+            <a th:href="@{/regulamin}">regulamin serwisu SekankoAuth</a>
+            (<a th:href="@{/polityka-prywatnosci}">polityka prywatności</a>).
         </p>
 
         <p class="footer-text">

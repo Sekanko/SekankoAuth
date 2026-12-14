@@ -91,7 +91,7 @@ class UserRegistrationServiceTest {
         void createsLocalAccount() {
             stubHappyPath();
 
-            service.register(new RegisterRequest("johnny", "secret123", "Johnny B", " John@Example.COM "));
+            service.register(new RegisterRequest("johnny", "secret123", "Johnny B", " John@Example.COM ", true));
 
             verify(userRepo).existsByLoginOrUsernameOrEmail("johnny", "Johnny B", "john@example.com");
             verify(userRepo).saveAndFlush(savedUser.capture());
@@ -110,7 +110,7 @@ class UserRegistrationServiceTest {
         void neverStoresPlainPassword() {
             stubHappyPath();
 
-            service.register(new RegisterRequest("johnny", "secret123", null, null));
+            service.register(new RegisterRequest("johnny", "secret123", null, null, true));
 
             verify(passwordEncoder).encode("secret123");
             verify(userRepo).saveAndFlush(savedUser.capture());
@@ -121,7 +121,7 @@ class UserRegistrationServiceTest {
         void publishesEventWhenEmailIsGiven() {
             stubHappyPath();
 
-            service.register(new RegisterRequest("johnny", "secret123", null, "john@example.com"));
+            service.register(new RegisterRequest("johnny", "secret123", null, "john@example.com", true));
 
             verify(eventPublisher).publishEvent(new UserRegisteredEvent(NEW_USER_ID));
         }
@@ -132,7 +132,7 @@ class UserRegistrationServiceTest {
         void withoutEmailStoresNullAndPublishesNoEvent(String email) {
             stubHappyPath();
 
-            service.register(new RegisterRequest("johnny", "secret123", null, email));
+            service.register(new RegisterRequest("johnny", "secret123", null, email, true));
 
             verify(userRepo).existsByLoginOrUsernameOrEmail("johnny", "johnny", null);
             verify(userRepo).saveAndFlush(savedUser.capture());
@@ -146,7 +146,7 @@ class UserRegistrationServiceTest {
         void usesLoginAsUsernameWhenUsernameIsBlank(String username) {
             stubHappyPath();
 
-            service.register(new RegisterRequest("johnny", "secret123", username, null));
+            service.register(new RegisterRequest("johnny", "secret123", username, null, true));
 
             verify(userRepo).saveAndFlush(savedUser.capture());
             assertThat(savedUser.getValue().getUsername()).isEqualTo("johnny");
@@ -156,7 +156,7 @@ class UserRegistrationServiceTest {
         void stripsUsername() {
             stubHappyPath();
 
-            service.register(new RegisterRequest("johnny", "secret123", "  Johnny B  ", null));
+            service.register(new RegisterRequest("johnny", "secret123", "  Johnny B  ", null, true));
 
             verify(userRepo).existsByLoginOrUsernameOrEmail("johnny", "Johnny B", null);
             verify(userRepo).saveAndFlush(savedUser.capture());
@@ -167,7 +167,7 @@ class UserRegistrationServiceTest {
         void givesNewAccountAMutableRoleSet() {
             stubHappyPath();
 
-            service.register(new RegisterRequest("johnny", "secret123", null, null));
+            service.register(new RegisterRequest("johnny", "secret123", null, null, true));
 
             verify(userRepo).saveAndFlush(savedUser.capture());
             Role admin = new Role();
@@ -178,7 +178,7 @@ class UserRegistrationServiceTest {
         void rejectsTakenLoginUsernameOrEmail() {
             when(userRepo.existsByLoginOrUsernameOrEmail("johnny", "johnny", "john@example.com")).thenReturn(true);
 
-            assertThatThrownBy(() -> service.register(new RegisterRequest("johnny", "secret123", null, "john@example.com")))
+            assertThatThrownBy(() -> service.register(new RegisterRequest("johnny", "secret123", null, "john@example.com", true)))
                     .isInstanceOf(UserAlreadyExistsException.class)
                     .hasMessage("Login, username or email is already in use")
                     .hasNoCause();
@@ -194,7 +194,7 @@ class UserRegistrationServiceTest {
             DataIntegrityViolationException duplicate = new DataIntegrityViolationException("uk_sekanko_users_login");
             when(userRepo.saveAndFlush(any(SekankoUser.class))).thenThrow(duplicate);
 
-            assertThatThrownBy(() -> service.register(new RegisterRequest("johnny", "secret123", null, "john@example.com")))
+            assertThatThrownBy(() -> service.register(new RegisterRequest("johnny", "secret123", null, "john@example.com", true)))
                     .isInstanceOf(UserAlreadyExistsException.class)
                     .hasMessage("Login, username or email is already in use")
                     .hasCause(duplicate);
@@ -209,7 +209,7 @@ class UserRegistrationServiceTest {
             QueryTimeoutException timeout = new QueryTimeoutException("timeout");
             when(userRepo.saveAndFlush(any(SekankoUser.class))).thenThrow(timeout);
 
-            assertThatThrownBy(() -> service.register(new RegisterRequest("johnny", "secret123", null, "john@example.com")))
+            assertThatThrownBy(() -> service.register(new RegisterRequest("johnny", "secret123", null, "john@example.com", true)))
                     .isSameAs(timeout);
 
             verifyNoInteractions(eventPublisher);
@@ -220,7 +220,7 @@ class UserRegistrationServiceTest {
             stubEncoder();
             when(roleService.getBaseRole()).thenThrow(new RoleNotFoundException("ROLE_USER"));
 
-            assertThatThrownBy(() -> service.register(new RegisterRequest("johnny", "secret123", null, null)))
+            assertThatThrownBy(() -> service.register(new RegisterRequest("johnny", "secret123", null, null, true)))
                     .isInstanceOf(RoleNotFoundException.class)
                     .hasMessage("Role with name ROLE_USER not found");
 
@@ -233,7 +233,7 @@ class UserRegistrationServiceTest {
             // BCryptPasswordEncoder throws for passwords over 72 bytes
             when(passwordEncoder.encode(anyString())).thenThrow(new IllegalArgumentException("password cannot be more than 72 bytes"));
 
-            assertThatThrownBy(() -> service.register(new RegisterRequest("johnny", "x".repeat(73), null, null)))
+            assertThatThrownBy(() -> service.register(new RegisterRequest("johnny", "x".repeat(73), null, null, true)))
                     .isInstanceOf(IllegalArgumentException.class);
 
             verify(userRepo, never()).saveAndFlush(any());

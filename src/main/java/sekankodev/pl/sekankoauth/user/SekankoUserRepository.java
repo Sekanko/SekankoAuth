@@ -1,5 +1,6 @@
 package sekankodev.pl.sekankoauth.user;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -9,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -60,6 +62,21 @@ public interface SekankoUserRepository extends JpaRepository<SekankoUser, UUID> 
 
     @EntityGraph(attributePaths = "roles")
     Optional<SekankoUser> findByDiscordId(String discordId);
+
+    /**
+     * Admin search: login, username or e-mail containing {@code query} (case-insensitive), newest accounts first.
+     * An empty query lists the newest accounts.
+     */
+    @EntityGraph(attributePaths = "roles")
+    @Query("""
+            SELECT u FROM SekankoUser u
+            WHERE :query = ''
+               OR lower(u.login) LIKE concat('%', :query, '%')
+               OR lower(u.username) LIKE concat('%', :query, '%')
+               OR u.email LIKE concat('%', :query, '%')
+            ORDER BY u.createdAt DESC
+            """)
+    List<SekankoUser> search(@Param("query") String query, Pageable page);
 
     /**
      * Locks the user row until the end of the transaction (serializes concurrent actions on one account).

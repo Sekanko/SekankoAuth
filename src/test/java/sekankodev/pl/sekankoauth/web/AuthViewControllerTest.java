@@ -219,13 +219,13 @@ class AuthViewControllerTest {
         @MethodSource("sekankodev.pl.sekankoauth.web.AuthViewControllerTest#notLoggedIn")
         void showsEmptyForm(String description, Authentication authentication) {
             assertThat(controller.registerPage(authentication, model)).isEqualTo("register");
-            assertThat(model).containsEntry(AuthViewController.REGISTER_FORM, new RegisterRequest(null, null, null, null));
+            assertThat(model).containsEntry(AuthViewController.REGISTER_FORM, new RegisterRequest(null, null, null, null, false));
         }
     }
 
     @Nested
     class Register {
-        private final RegisterRequest form = new RegisterRequest("johnny", "secret123", null, "john@example.com");
+        private final RegisterRequest form = new RegisterRequest("johnny", "secret123", null, "john@example.com", true);
         private final BindingResult bindingResult = new BeanPropertyBindingResult(form, AuthViewController.REGISTER_FORM);
 
         @Test

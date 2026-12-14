@@ -72,6 +72,13 @@ public class SekankoUser {
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
+    /**
+     * When and which version of the terms was accepted ({@code sekanko.terms.version}); {@code null} for accounts
+     * created before acceptance was recorded.
+     */
+    private Instant termsAcceptedAt;
+    private String termsVersion;
+
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
             name = "user_roles",
@@ -103,6 +110,12 @@ public class SekankoUser {
      */
     public boolean hasLocalPassword() {
         return password != null;
+    }
+
+    public SekankoUser acceptTerms(String version, Instant at) {
+        this.termsVersion = version;
+        this.termsAcceptedAt = at;
+        return this;
     }
 
     public boolean isDiscordLinked() {

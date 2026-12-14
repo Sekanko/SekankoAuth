@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SekankoAuth - Polityka prywatności</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <div class="auth-card wide-card legal-content">
+        <div class="header">
+            <h1>Polityka prywatności i plików cookies</h1>
+            <p class="subtitle" th:text="|Data ostatniej aktualizacji: ${termsVersion}|">Data ostatniej aktualizacji: 2026-12-15</p>
+        </div>
+
+        <h2>1. Administrator danych osobowych</h2>
+        <p>Administratorem danych osobowych przetwarzanych w serwisie sekankodev.pl (dalej: „Serwis”) oraz
+            w Aplikacjach Powiązanych w subdomenach sekankodev.pl jest osoba fizyczna Oskar Tarka.
+            W sprawach dotyczących danych osobowych można się kontaktować pod adresem
+            <a class="link" th:href="|mailto:${contactEmail}|" th:text="${contactEmail}">kontakt</a>.</p>
+
+        <h2>2. Jakie dane przetwarzamy</h2>
+        <ul>
+            <li><strong>Dane Konta:</strong> login, nazwa użytkownika, adres e-mail i informacja o jego potwierdzeniu
+                (oraz nowy adres w trakcie jego zmiany), identyfikator Konta, data założenia Konta, data i wersja
+                zaakceptowanego Regulaminu, role (uprawnienia) Konta. Hasło przechowujemy wyłącznie w postaci
+                jednokierunkowego skrótu (bcrypt) – nie znamy Twojego hasła.</li>
+            <li><strong>Dane z Discorda</strong> (jeśli logujesz się przez Discord lub połączysz z nim Konto):
+                identyfikator konta Discord, nazwa użytkownika i nazwa wyświetlana, identyfikator awatara oraz adres
+                e-mail wraz z informacją, czy Discord go potwierdził. Nie otrzymujemy hasła do Discorda.</li>
+            <li><strong>Dane autoryzacyjne:</strong> informacje o tym, którym Aplikacjom Powiązanym i w jakim zakresie
+                udzieliłeś dostępu, oraz wydane im tokeny i kody autoryzacji.</li>
+            <li><strong>Linki z wiadomości e-mail:</strong> jednorazowe tokeny do potwierdzenia adresu e-mail
+                i resetu hasła.</li>
+            <li><strong>Dane techniczne:</strong> adres IP (wyłącznie w pamięci serwera, do ograniczania liczby prób
+                logowania, rejestracji i resetu hasła) oraz zapisy w logach serwera (np. login, data i godzina
+                zdarzenia, adres IP, typ przeglądarki).</li>
+        </ul>
+        <p>Podanie danych jest dobrowolne, ale niezbędne do założenia Konta i korzystania z Serwisu.
+            Nie podejmujemy wobec Ciebie zautomatyzowanych decyzji wywołujących skutki prawne ani nie profilujemy Cię.</p>
+
+        <h2>3. Cele i podstawy prawne przetwarzania</h2>
+        <ol>
+            <li>Założenie i prowadzenie Konta, logowanie do Aplikacji Powiązanych oraz wysyłanie wiadomości
+                związanych z Kontem (potwierdzenie adresu e-mail, reset hasła) – wykonanie umowy
+                (art. 6 ust. 1 lit. b RODO).</li>
+            <li>Zapewnienie bezpieczeństwa Serwisu, wykrywanie nadużyć i błędów, ochrona przed nieuprawnionym
+                dostępem (np. ograniczanie liczby prób logowania) – prawnie uzasadniony interes Administratora
+                (art. 6 ust. 1 lit. f RODO).</li>
+            <li>Kontakt z Tobą i obsługa zgłoszeń, w tym reklamacji – wykonanie umowy
+                (art. 6 ust. 1 lit. b RODO) oraz prawnie uzasadniony interes Administratora
+                (art. 6 ust. 1 lit. f RODO).</li>
+            <li>Wykazanie akceptacji Regulaminu oraz ustalenie, dochodzenie lub obrona roszczeń – prawnie
+                uzasadniony interes Administratora (art. 6 ust. 1 lit. f RODO).</li>
+        </ol>
+
+        <h2>4. Odbiorcy danych</h2>
+        <ol>
+            <li><strong>Aplikacje Powiązane (*.sekankodev.pl):</strong> gdy logujesz się do aplikacji, otrzymuje ona
+                dane w zakresie, na który się zgodziłeś: identyfikator Konta, login i role, a w zależności od zakresu
+                także nazwę użytkownika, adres awatara oraz adres e-mail z informacją o jego potwierdzeniu. Dane, które
+                aplikacja zapisuje sama, opisuje punkt 7.</li>
+            <li><strong>Dostawcy usług technicznych:</strong> dostawca serwera (hostingu) – [nazwa dostawcy hostingu]
+                oraz dostawca poczty e-mail, przez którego wysyłamy wiadomości – [nazwa dostawcy poczty]. Przetwarzają
+                dane na nasze zlecenie.</li>
+            <li><strong>Discord Inc. (USA):</strong> jeśli logujesz się przez Discord, łączysz się bezpośrednio
+                z Discordem, który przetwarza Twoje dane na zasadach własnej polityki prywatności. Awatar wyświetlany
+                w Aplikacjach Powiązanych jest pobierany przez Twoją przeglądarkę z serwerów Discorda.</li>
+        </ol>
+        <p>Nie przekazujemy danych poza Europejski Obszar Gospodarczy, z wyjątkiem korzystania z Discorda, który
+            przetwarza dane w USA na podstawie decyzji Komisji Europejskiej (EU-US Data Privacy Framework) lub
+            standardowych klauzul umownych.</p>
+
+        <h2>5. Okres przechowywania danych</h2>
+        <ul>
+            <li><strong>Dane Konta:</strong> do usunięcia Konta lub zakończenia działania Serwisu.</li>
+            <li><strong>Tokeny i kody autoryzacji:</strong> usuwane automatycznie po wygaśnięciu (najpóźniej po
+                30 dniach bez używania aplikacji), po wylogowaniu z aplikacji, zmianie hasła, blokadzie lub usunięciu
+                Konta. Zgody udzielone aplikacjom – do ich odwołania lub usunięcia Konta.</li>
+            <li><strong>Linki z wiadomości e-mail:</strong> do wykorzystania lub wygaśnięcia (24 godziny dla
+                potwierdzenia adresu, 1 godzina dla resetu hasła).</li>
+            <li><strong>Adresy IP do ograniczania liczby prób:</strong> od kilku minut do godziny, wyłącznie w pamięci
+                serwera.</li>
+            <li><strong>Logi serwera:</strong> nie dłużej niż 90 dni.</li>
+        </ul>
+
+        <h2>6. Pliki cookies</h2>
+        <ol>
+            <li>Serwis używa wyłącznie niezbędnego pliku cookie sesji (SEKANKO_AUTH_SESSION). Utrzymuje on
+                zalogowanie w Serwisie, pozwala dokończyć logowanie do Aplikacji Powiązanych (także przez Discord)
+                i chroni formularze przed atakami CSRF. Cookie jest usuwane po zamknięciu przeglądarki lub po
+                wylogowaniu.</li>
+            <li>Serwis nie używa cookies analitycznych ani marketingowych i nie zapisuje danych w pamięci
+                przeglądarki (localStorage / sessionStorage).</li>
+            <li>Aplikacje Powiązane ustawiają własne pliki cookies na swoich subdomenach; opisuje je punkt 7.</li>
+            <li>Stosowanie niezbędnych cookies nie wymaga zgody. Możesz je zablokować w ustawieniach przeglądarki,
+                ale wtedy logowanie nie będzie działać.</li>
+        </ol>
+
+        <h2 id="aplikacje">7. Aplikacje Powiązane</h2>
+        <p>Administratorem danych w Aplikacjach Powiązanych jest ten sam Administrator (punkt 1), a postanowienia
+            tej Polityki stosuje się do nich w całości. Poniżej opisano dane, które dana aplikacja przetwarza
+            dodatkowo, poza danymi otrzymanymi przy logowaniu (punkt 4). Każda Aplikacja Powiązana zawiera odnośnik
+            do swojego punktu.</p>
+
+        <!--/*
+            Template of an application (the id must match the one in terms.html, the application links to
+            /polityka-prywatnosci#<id>).
+
+        <section class="legal-app" id="app-id">
+            <h3>Nazwa aplikacji (adres.sekankodev.pl)</h3>
+            <ul>
+                <li><strong>Dane zapisywane w aplikacji:</strong> ...</li>
+                <li><strong>Cel i podstawa prawna:</strong> ... (art. 6 ust. 1 lit. b RODO)</li>
+                <li><strong>Pliki cookies i pamięć przeglądarki:</strong> ...</li>
+                <li><strong>Okres przechowywania:</strong> ...</li>
+                <li><strong>Zewnętrzne usługi (odbiorcy):</strong> brak / ...</li>
+            </ul>
+        </section>
+        */-->
+
+        <section class="legal-app" id="sekanko-hub">
+            <h3>Sekanko Hub ([adres aplikacji])</h3>
+            <ul>
+                <li><strong>Dane zapisywane w aplikacji:</strong> [do uzupełnienia]</li>
+                <li><strong>Cel i podstawa prawna:</strong> [do uzupełnienia]</li>
+                <li><strong>Pliki cookies i pamięć przeglądarki:</strong> [do uzupełnienia, np. cookie sesji
+                    aplikacji]</li>
+                <li><strong>Okres przechowywania:</strong> [do uzupełnienia, np. do usunięcia Konta]</li>
+                <li><strong>Zewnętrzne usługi (odbiorcy):</strong> [do uzupełnienia]</li>
+            </ul>
+        </section>
+
+        <h2>8. Twoje prawa</h2>
+        <p>Przysługuje Ci prawo do:</p>
+        <ul>
+            <li>dostępu do swoich danych i otrzymania ich kopii,</li>
+            <li>sprostowania danych (adres e-mail i hasło możesz zmienić na stronie Konta),</li>
+            <li>usunięcia danych (Konto możesz usunąć na stronie Konta),</li>
+            <li>ograniczenia przetwarzania,</li>
+            <li>przenoszenia danych,</li>
+            <li>wniesienia sprzeciwu wobec przetwarzania opartego na prawnie uzasadnionym interesie Administratora,</li>
+            <li>wniesienia skargi do Prezesa Urzędu Ochrony Danych Osobowych (ul. Stawki 2, 00-193 Warszawa).</li>
+        </ul>
+        <p>Pozostałe prawa możesz zrealizować, pisząc na adres
+            <a class="link" th:href="|mailto:${contactEmail}|" th:text="${contactEmail}">kontakt</a>.</p>
+
+        <h2>9. Bezpieczeństwo danych</h2>
+        <p>Stosujemy szyfrowanie połączeń (HTTPS), przechowujemy hasła wyłącznie jako skróty bcrypt, ograniczamy
+            czas ważności tokenów i liczbę prób logowania, a po zmianie hasła wylogowujemy pozostałe sesje
+            i unieważniamy dostęp aplikacji.</p>
+
+        <h2>10. Zmiany Polityki prywatności</h2>
+        <p>O istotnych zmianach Polityki prywatności poinformujemy wiadomością e-mail lub komunikatem przy logowaniu.
+            Aktualna wersja jest zawsze dostępna pod adresem sekankodev.pl/polityka-prywatnosci.</p>
+
+        <p class="footer-text">
+            <a th:href="@{/regulamin}" class="link">Regulamin</a> ·
+            <a th:href="@{/login}" class="link">Wróć do logowania</a>
+        </p>
+    </div>
+</body>
+</html>

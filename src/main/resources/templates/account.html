@@ -113,6 +113,26 @@
             </form>
         </section>
 
+        <details class="account-section" th:open="${openSection == 'delete'}">
+            <summary th:text="#{account.delete.title}">Usuń konto</summary>
+            <p class="section-info" th:text="#{account.delete.info}">Usunięcie konta jest nieodwracalne.</p>
+            <form th:action="@{/account/delete}" method="post">
+                <div class="form-group" th:if="${account.localPassword}">
+                    <label for="delete-password" th:text="#{account.currentPassword}">Obecne hasło</label>
+                    <input id="delete-password" type="password" name="currentPassword" required autocomplete="current-password">
+                </div>
+                <div class="form-group" th:unless="${account.localPassword}">
+                    <label for="delete-confirmation" th:text="#{account.delete.confirmation(${deletionPhrase})}">Wpisz USUŃ, aby potwierdzić</label>
+                    <input id="delete-confirmation" type="text" name="confirmation" required autocomplete="off">
+                </div>
+                <button type="submit" class="btn btn-danger" th:text="#{account.delete.submit}">Usuń konto na zawsze</button>
+            </form>
+        </details>
+
+        <p class="footer-text" th:if="${isAdmin}">
+            <a th:href="@{/admin/users}" class="link" th:text="#{account.adminPanel}">Panel administratora</a>
+        </p>
+
         <form class="logout-form" th:action="@{/logout}" method="post">
             <button type="submit" class="btn btn-primary" th:text="#{account.logout}">Wyloguj się</button>
         </form>

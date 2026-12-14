@@ -52,7 +52,7 @@ class RegisterRequestValidationTest {
     }
 
     private static Set<String> violations(String login, String password, String username, String email) {
-        return violations(new RegisterRequest(login, password, username, email));
+        return violations(new RegisterRequest(login, password, username, email, true));
     }
 
     @Test
@@ -68,7 +68,7 @@ class RegisterRequestValidationTest {
     @Test
     void reportsAllInvalidFieldsAtOnce() {
         Set<ConstraintViolation<RegisterRequest>> result =
-                validator.validate(new RegisterRequest(null, null, null, "not-an-email"));
+                validator.validate(new RegisterRequest(null, null, null, "not-an-email", true));
 
         assertThat(result)
                 .extracting(v -> v.getPropertyPath().toString())

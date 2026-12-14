@@ -3,6 +3,7 @@ package sekankodev.pl.sekankoauth.passwordreset;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -11,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import sekankodev.pl.sekankoauth.common.util.SecureTokens;
 import sekankodev.pl.sekankoauth.user.SekankoUser;
 import sekankodev.pl.sekankoauth.user.SekankoUserRepository;
+import sekankodev.pl.sekankoauth.user.event.CredentialsChangedEvent;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -46,6 +48,7 @@ public class PasswordResetTokenService {
     private final PasswordResetTokenRepository tokenRepo;
     private final SekankoUserRepository userRepo;
     private final PasswordEncoder passwordEncoder;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Value("${sekanko.password-reset.token-ttl}")
     private Duration tokenTtl;
@@ -133,6 +136,8 @@ public class PasswordResetTokenService {
 
         SekankoUser user = token.getUser();
         user.setPassword(passwordEncoder.encode(newPassword));
+        // someone who knew the old password must not stay logged in
+        eventPublisher.publishEvent(new CredentialsChangedEvent(user.getLogin()));
         // after the password change, which deleteAllByUserId flushes before clearing the persistence context
         tokenRepo.deleteAllByUserId(user.getId());
         return new ResetResult(ResetStatus.RESET, user.getLogin());

@@ -96,7 +96,7 @@ class LocalDataInitializerTest {
 
         initializer.run();
 
-        verify(registrationService).register(new RegisterRequest("sekanko", "1234", "sekanko", "kontakt@sekanko.pl"));
+        verify(registrationService).register(new RegisterRequest("sekanko", "1234", "sekanko", "kontakt@sekanko.pl", true));
     }
 
     @Test

@@ -2,6 +2,7 @@ package sekankodev.pl.sekankoauth.discord;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sekankodev.pl.sekankoauth.common.util.EmailNormalizer;
@@ -9,6 +10,7 @@ import sekankodev.pl.sekankoauth.role.RoleService;
 import sekankodev.pl.sekankoauth.user.SekankoUser;
 import sekankodev.pl.sekankoauth.user.SekankoUserRepository;
 
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -43,6 +45,12 @@ public class DiscordAccountService {
     private final SekankoUserRepository userRepo;
     private final RoleService roleService;
     private final DiscordProfileSync discordProfileSync;
+
+    /**
+     * The Discord button on /login states that continuing accepts the terms.
+     */
+    @Value("${sekanko.terms.version}")
+    private String termsVersion;
 
     /**
      * Returns the account linked to the Discord id (created by a Discord login or a linked local account),
@@ -127,7 +135,8 @@ public class DiscordAccountService {
                 .setDiscordAvatarHash(profile.avatar())
                 .setLogin(SekankoUser.DISCORD_LOGIN_PREFIX + profile.id())
                 .setEnabled(true)
-                .setRoles(new HashSet<>(Set.of(roleService.getBaseRole())));
+                .setRoles(new HashSet<>(Set.of(roleService.getBaseRole())))
+                .acceptTerms(termsVersion, Instant.now());
         SekankoUser saved = userRepo.saveAndFlush(newUser);
         if (email != null) {
             userRepo.releaseUnverifiedEmail(email, saved.getId());

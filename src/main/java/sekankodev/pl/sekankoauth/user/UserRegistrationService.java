@@ -3,6 +3,7 @@ package sekankodev.pl.sekankoauth.user;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -15,6 +16,7 @@ import sekankodev.pl.sekankoauth.user.dto.RegisterRequest;
 import sekankodev.pl.sekankoauth.user.event.UserRegisteredEvent;
 import sekankodev.pl.sekankoauth.user.exception.UserAlreadyExistsException;
 
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -30,7 +32,11 @@ public class UserRegistrationService {
     private final PasswordEncoder passwordEncoder;
     private final ApplicationEventPublisher eventPublisher;
 
+    @Value("${sekanko.terms.version}")
+    private String termsVersion;
+
     /**
+     * The caller has checked that the terms were accepted ({@link RegisterRequest#terms()}); the current version is stored.
      * Publishes {@link UserRegisteredEvent} when the account has an e-mail address (it needs verification).
      *
      * An e-mail address only counts as taken once its owner has verified it, so an address typed in by someone
@@ -56,7 +62,8 @@ public class UserRegistrationService {
                 .setEmail(email)
                 .setPassword(passwordEncoder.encode(request.password()))
                 .setEnabled(true)
-                .setRoles(baseRoles());
+                .setRoles(baseRoles())
+                .acceptTerms(termsVersion, Instant.now());
 
         try {
             userRepo.saveAndFlush(newUser);

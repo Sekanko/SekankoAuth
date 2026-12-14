@@ -53,7 +53,7 @@ public class LocalDataInitializer implements CommandLineRunner {
             return;
         }
         try {
-            registrationService.register(new RegisterRequest(TEST_LOGIN, TEST_PASSWORD, TEST_LOGIN, "kontakt@sekanko.pl"));
+            registrationService.register(new RegisterRequest(TEST_LOGIN, TEST_PASSWORD, TEST_LOGIN, "kontakt@sekanko.pl", true));
             log.info("Test account created: {} / {}", TEST_LOGIN, TEST_PASSWORD);
         } catch (UserAlreadyExistsException e) {
             log.warn("Test account not created: {}", e.getMessage());

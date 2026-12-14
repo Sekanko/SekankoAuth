@@ -1,7 +1,9 @@
 package sekankodev.pl.sekankoauth.user.dto;
 
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import sekankodev.pl.sekankoauth.common.validation.MaxBytes;
 import sekankodev.pl.sekankoauth.security.PasswordPolicy;
@@ -19,6 +21,14 @@ public record RegisterRequest(
         String username,
 
         @Email(message = "Invalid email format")
-        String email
+        String email,
+
+        /**
+         * The terms checkbox; the form is rejected without it, and the accepted version is stored. A wrapper type:
+         * an unchecked box is not sent at all, and a primitive could not be bound from a missing value.
+         */
+        @NotNull(message = "Terms must be accepted")
+        @AssertTrue(message = "Terms must be accepted")
+        Boolean terms
 ) {
 }
