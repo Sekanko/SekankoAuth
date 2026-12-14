@@ -33,6 +33,8 @@ build/
 .vscode/
 
 *.p12
+# test-only key used by the test profile, not a secret
+!src/test/resources/test-jwt-keys.p12
 .env
 
 ### OpenIDEA ###
