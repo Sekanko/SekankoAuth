@@ -45,7 +45,7 @@ class AccountViewControllerTest {
 
         @Test
         void showsDisplayNameAndUnverifiedEmail() {
-            when(userQueryService.getAccountSummary("johnny")).thenReturn(new AccountSummary("Johnny", "john@example.com", null, false, "john@example.com", null, true));
+            when(userQueryService.getAccountSummary("johnny")).thenReturn(new AccountSummary("Johnny", "john@example.com", null, false, "john@example.com", null, true, false));
 
             assertThat(controller.account(JOHNNY, model)).isEqualTo("account");
 
@@ -56,7 +56,7 @@ class AccountViewControllerTest {
 
         @Test
         void hasNoEmailWhenItIsVerified() {
-            when(userQueryService.getAccountSummary("johnny")).thenReturn(new AccountSummary("Johnny", null, null, false, "john@example.com", null, true));
+            when(userQueryService.getAccountSummary("johnny")).thenReturn(new AccountSummary("Johnny", null, null, false, "john@example.com", null, true, false));
 
             controller.account(JOHNNY, model);
 

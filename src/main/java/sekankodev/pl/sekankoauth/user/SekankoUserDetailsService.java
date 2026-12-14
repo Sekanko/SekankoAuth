@@ -10,7 +10,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Loads local accounts for the login form.
+ * Loads local accounts for the login form. Accounts without a password (created by a Discord login) are treated
+ * as not found, so the form answers "bad credentials" for them like for any unknown login.
  */
 @Service
 @RequiredArgsConstructor
@@ -21,6 +22,7 @@ public class SekankoUserDetailsService implements UserDetailsService {
     @Override
     public UserDetails loadUserByUsername(@NonNull String login) throws UsernameNotFoundException {
         SekankoUser user = userRepo.findByLogin(login)
+                .filter(SekankoUser::hasLocalPassword)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + login));
         return User.withUsername(user.getLogin())
                 .password(user.getPassword())

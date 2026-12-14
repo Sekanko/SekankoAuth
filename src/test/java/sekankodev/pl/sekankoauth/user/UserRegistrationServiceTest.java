@@ -19,10 +19,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import sekankodev.pl.sekankoauth.role.Role;
 import sekankodev.pl.sekankoauth.role.RoleNotFoundException;
 import sekankodev.pl.sekankoauth.role.RoleService;
-import sekankodev.pl.sekankoauth.user.dto.DiscordProfile;
 import sekankodev.pl.sekankoauth.user.dto.RegisterRequest;
 import sekankodev.pl.sekankoauth.user.event.UserRegisteredEvent;
-import sekankodev.pl.sekankoauth.user.exception.DiscordEmailAlreadyInUseException;
 import sekankodev.pl.sekankoauth.user.exception.UserAlreadyExistsException;
 
 import java.util.Optional;
@@ -35,7 +33,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -248,167 +245,6 @@ class UserRegistrationServiceTest {
             assertThatNullPointerException().isThrownBy(() -> service.register(null));
 
             verifyNoInteractions(userRepo, passwordEncoder, roleService, eventPublisher);
-        }
-    }
-
-    @Nested
-    class FindOrRegisterDiscordUser {
-        private final DiscordProfile profile =
-                new DiscordProfile("123456", "neo", "Neo The One", " Neo@Example.COM ", "a1b2c3");
-
-        private void stubNewUser() {
-            when(userRepo.findByDiscordId("123456")).thenReturn(Optional.empty());
-            when(roleService.getBaseRole()).thenReturn(baseRole);
-            stubEncoder();
-            stubSaveAssigningId();
-        }
-
-        @Test
-        void returnsExistingAccountWithoutChanges() {
-            SekankoUser existing = new SekankoUser().setDiscordId("123456").setLogin("discord_123456");
-            when(userRepo.findByDiscordId("123456")).thenReturn(Optional.of(existing));
-
-            assertThat(service.findOrRegisterDiscordUser(profile)).isSameAs(existing);
-
-            verify(userRepo, never()).saveAndFlush(any());
-            verify(userRepo, never()).existsByEmailAndEmailVerifiedTrue(any());
-            verifyNoInteractions(passwordEncoder, roleService, eventPublisher);
-        }
-
-        @Test
-        void createsAccountOnFirstLogin() {
-            stubNewUser();
-
-            SekankoUser result = service.findOrRegisterDiscordUser(profile);
-
-            verify(userRepo).saveAndFlush(savedUser.capture());
-            SekankoUser user = savedUser.getValue();
-            assertThat(result).isSameAs(user);
-            assertThat(user.getId()).isEqualTo(NEW_USER_ID);
-            assertThat(user.getDiscordId()).isEqualTo("123456");
-            assertThat(user.getLogin()).isEqualTo("discord_123456");
-            assertThat(user.getUsername()).isEqualTo("neo");
-            assertThat(user.getNickname()).isEqualTo("Neo The One");
-            assertThat(user.getDisplayName()).isEqualTo("Neo The One");
-            assertThat(user.getAvatarUrl()).isEqualTo("a1b2c3");
-            assertThat(user.getEmail()).isEqualTo("neo@example.com");
-            assertThat(user.isEmailVerified()).isTrue();
-            assertThat(user.isEnabled()).isTrue();
-            assertThat(user.getRoles()).containsExactly(baseRole);
-        }
-
-        @Test
-        void setsRandomUnusablePassword() {
-            stubNewUser();
-            ArgumentCaptor<String> rawPassword = ArgumentCaptor.forClass(String.class);
-
-            service.findOrRegisterDiscordUser(profile);
-            service.findOrRegisterDiscordUser(profile);
-
-            verify(passwordEncoder, times(2)).encode(rawPassword.capture());
-            assertThat(rawPassword.getAllValues())
-                    .allSatisfy(password -> assertThat(UUID.fromString(password)).isNotNull())
-                    .doesNotHaveDuplicates();
-        }
-
-        @Test
-        void checksNormalizedEmailForConflicts() {
-            stubNewUser();
-
-            service.findOrRegisterDiscordUser(profile);
-
-            verify(userRepo).existsByEmailAndEmailVerifiedTrue("neo@example.com");
-        }
-
-        @ParameterizedTest
-        @NullAndEmptySource
-        @ValueSource(strings = {"  "})
-        void createsUnverifiedAccountWithoutEmail(String email) {
-            stubNewUser();
-            DiscordProfile noEmail = new DiscordProfile("123456", "neo", "Neo", email, null);
-
-            service.findOrRegisterDiscordUser(noEmail);
-
-            verify(userRepo).saveAndFlush(savedUser.capture());
-            assertThat(savedUser.getValue().getEmail()).isNull();
-            assertThat(savedUser.getValue().isEmailVerified()).isFalse();
-            assertThat(savedUser.getValue().getAvatarUrl()).isNull();
-            verify(userRepo, never()).existsByEmailAndEmailVerifiedTrue(any());
-        }
-
-        @Test
-        void rejectsEmailUsedByAnotherAccount() {
-            when(userRepo.findByDiscordId("123456")).thenReturn(Optional.empty());
-            when(userRepo.existsByEmailAndEmailVerifiedTrue("neo@example.com")).thenReturn(true);
-
-            assertThatThrownBy(() -> service.findOrRegisterDiscordUser(profile))
-                    .isInstanceOf(DiscordEmailAlreadyInUseException.class)
-                    .hasMessage("Email from Discord account is already used by another account");
-
-            verify(userRepo, never()).saveAndFlush(any());
-            verifyNoInteractions(passwordEncoder, roleService);
-        }
-
-        @Test
-        void suffixesTakenUsernameWithDiscordId() {
-            stubNewUser();
-            when(userRepo.existsByUsername("neo")).thenReturn(true);
-
-            service.findOrRegisterDiscordUser(profile);
-
-            verify(userRepo).saveAndFlush(savedUser.capture());
-            assertThat(savedUser.getValue().getUsername()).isEqualTo("neo_123456");
-        }
-
-        @Test
-        void usesUsernameAsDisplayNameWithoutGlobalName() {
-            stubNewUser();
-
-            service.findOrRegisterDiscordUser(new DiscordProfile("123456", "neo", null, null, null));
-
-            verify(userRepo).saveAndFlush(savedUser.capture());
-            assertThat(savedUser.getValue().getNickname()).isNull();
-            assertThat(savedUser.getValue().getDisplayName()).isEqualTo("neo");
-        }
-
-        @Test
-        void doesNotPublishVerificationEvent() {
-            stubNewUser();
-
-            service.findOrRegisterDiscordUser(profile);
-
-            verifyNoInteractions(eventPublisher);
-        }
-
-        @Test
-        void propagatesConstraintViolationUnchanged() {
-            // DiscordOAuth2Service maps it to an OAuth2 error, so it must not be wrapped here
-            when(userRepo.findByDiscordId("123456")).thenReturn(Optional.empty());
-            when(roleService.getBaseRole()).thenReturn(baseRole);
-            stubEncoder();
-            DataIntegrityViolationException duplicate = new DataIntegrityViolationException("uk_sekanko_users_discord_id");
-            when(userRepo.saveAndFlush(any(SekankoUser.class))).thenThrow(duplicate);
-
-            assertThatThrownBy(() -> service.findOrRegisterDiscordUser(profile)).isSameAs(duplicate);
-        }
-
-        @Test
-        void propagatesMissingBaseRole() {
-            when(userRepo.findByDiscordId("123456")).thenReturn(Optional.empty());
-            stubEncoder();
-            when(roleService.getBaseRole()).thenThrow(new RoleNotFoundException("ROLE_USER"));
-
-            assertThatThrownBy(() -> service.findOrRegisterDiscordUser(profile))
-                    .isInstanceOf(RoleNotFoundException.class);
-
-            verify(userRepo, never()).saveAndFlush(any());
-        }
-
-        @Test
-        void throwsOnNullProfile() {
-            assertThatNullPointerException().isThrownBy(() -> service.findOrRegisterDiscordUser(null));
-
-            verifyNoInteractions(userRepo);
         }
     }
 }

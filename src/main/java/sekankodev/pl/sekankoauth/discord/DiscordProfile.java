@@ -1,4 +1,4 @@
-package sekankodev.pl.sekankoauth.user.dto;
+package sekankodev.pl.sekankoauth.discord;
 
 /**
  * Discord account data needed to create a local account.

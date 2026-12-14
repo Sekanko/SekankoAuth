@@ -27,6 +27,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
+ * After linking Discord to the logged-in account ({@link DiscordLinkRequest}) goes back to /account,
+ * otherwise to the saved authorization request.
+ * <p>
  * Replaces the Discord {@link OAuth2AuthenticationToken} with a local authentication whose principal is a plain
  * {@link User}. The authorization server serializes the principal into oauth2_authorization with an allowlist
  * of Spring Security classes, so custom principal types cannot be stored there.
@@ -49,6 +52,7 @@ public class DiscordLoginSuccessHandler extends SavedRequestAwareAuthenticationS
             HttpServletResponse response,
             Authentication authentication
     ) throws ServletException, IOException {
+        boolean linking = DiscordLinkRequest.finish(request);
         Authentication localAuth;
         try {
             localAuth = toLocalAuthentication(authentication);
@@ -63,7 +67,19 @@ public class DiscordLoginSuccessHandler extends SavedRequestAwareAuthenticationS
         context.setAuthentication(localAuth);
         securityContextHolderStrategy.setContext(context);
         securityContextRepository.saveContext(context, request, response);
+
+        if (linking && isLinked(authentication)) {
+            DiscordLinkFlash.save(request, response, "account.discord.linked", true);
+            clearAuthenticationAttributes(request);
+            getRedirectStrategy().sendRedirect(request, response, DiscordLinkFlash.ACCOUNT_URL);
+            return;
+        }
         super.onAuthenticationSuccess(request, response, localAuth);
+    }
+
+    private static boolean isLinked(Authentication authentication) {
+        return authentication instanceof OAuth2AuthenticationToken oauth
+                && Boolean.TRUE.equals(oauth.getPrincipal().getAttribute(DiscordOAuth2Service.LINKED_ATTRIBUTE));
     }
 
     /**

@@ -61,7 +61,8 @@ public class UserQueryService {
                         user.isEmailVerificationOverdue(verificationGracePeriod, now),
                         user.getEmail(),
                         user.getPendingEmail(),
-                        user.hasLocalPassword()
+                        user.hasLocalPassword(),
+                        user.isDiscordLinked()
                 ))
                 .orElseGet(() -> AccountSummary.unknown(login));
     }

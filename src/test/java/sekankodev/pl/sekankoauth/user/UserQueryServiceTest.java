@@ -31,7 +31,8 @@ class UserQueryServiceTest {
         return new SekankoUser()
                 .setId(USER_ID)
                 .setLogin("johnny")
-                .setUsername("johnny_b");
+                .setUsername("johnny_b")
+                .setPassword("hash");
     }
 
     private static Role role(String name) {
@@ -92,7 +93,7 @@ class UserQueryServiceTest {
             when(userRepo.findByLogin("johnny")).thenReturn(Optional.of(user().setEmail("john@example.com")));
 
             assertThat(service.getAccountSummary("johnny"))
-                    .isEqualTo(new AccountSummary("johnny_b", "john@example.com", null, false, "john@example.com", null, true));
+                    .isEqualTo(new AccountSummary("johnny_b", "john@example.com", null, false, "john@example.com", null, true, false));
         }
 
         @Test
@@ -101,7 +102,7 @@ class UserQueryServiceTest {
             when(userRepo.findByLogin("johnny")).thenReturn(Optional.of(user));
 
             assertThat(service.getAccountSummary("johnny"))
-                    .isEqualTo(new AccountSummary("johnny_b", null, null, false, "john@example.com", null, true));
+                    .isEqualTo(new AccountSummary("johnny_b", null, null, false, "john@example.com", null, true, false));
         }
 
         @Test

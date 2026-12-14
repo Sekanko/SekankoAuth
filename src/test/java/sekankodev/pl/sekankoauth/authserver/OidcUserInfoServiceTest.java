@@ -72,7 +72,8 @@ class OidcUserInfoServiceTest {
     void returnsAllClaimsForAllScopes() {
         SekankoUser user = localUser()
                 .setNickname("Johnny")
-                .setAvatarUrl("https://cdn.example.com/johnny.png")
+                .setDiscordId("123456")
+                .setDiscordAvatarHash("a1b2c3")
                 .setEmailVerified(true);
 
         OidcUserInfo userInfo = loadUserInfo(user, ALL_SCOPES);
@@ -81,7 +82,7 @@ class OidcUserInfoServiceTest {
         assertThat(userInfo.getPreferredUsername()).isEqualTo("johnny_b");
         assertThat(userInfo.getFullName()).isEqualTo("Johnny");
         assertThat(userInfo.getNickName()).isEqualTo("Johnny");
-        assertThat(userInfo.getPicture()).isEqualTo("https://cdn.example.com/johnny.png");
+        assertThat(userInfo.getPicture()).isEqualTo("https://cdn.discordapp.com/avatars/123456/a1b2c3.png");
         assertThat(userInfo.getEmail()).isEqualTo("john@example.com");
         assertThat(userInfo.getEmailVerified()).isTrue();
     }
@@ -138,33 +139,33 @@ class OidcUserInfoServiceTest {
     @NullAndEmptySource
     @ValueSource(strings = {"   "})
     void omitsPictureWithoutAvatar(String avatar) {
-        OidcUserInfo userInfo = loadUserInfo(localUser().setDiscordId("123456").setAvatarUrl(avatar), ALL_SCOPES);
+        OidcUserInfo userInfo = loadUserInfo(localUser().setDiscordId("123456").setDiscordAvatarHash(avatar), ALL_SCOPES);
 
         assertThat(userInfo.getClaims()).doesNotContainKey(StandardClaimNames.PICTURE);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"https://example.com/a.png", "http://example.com/a.png", "HTTPS://EXAMPLE.COM/A.PNG"})
-    void returnsAvatarUrlAsIs(String avatarUrl) {
-        OidcUserInfo userInfo = loadUserInfo(localUser().setDiscordId("123456").setAvatarUrl(avatarUrl), ALL_SCOPES);
+    void omitsPictureForUrlStoredInsteadOfAvatarHash(String avatarUrl) {
+        OidcUserInfo userInfo = loadUserInfo(localUser().setDiscordId("123456").setDiscordAvatarHash(avatarUrl), ALL_SCOPES);
 
-        assertThat(userInfo.getPicture()).isEqualTo(avatarUrl);
+        assertThat(userInfo.getClaims()).doesNotContainKey(StandardClaimNames.PICTURE);
     }
 
     @ParameterizedTest
     @CsvSource({
             "123456, a1b2c3,      https://cdn.discordapp.com/avatars/123456/a1b2c3.png",
-            "987654, a_animated,  https://cdn.discordapp.com/avatars/987654/a_animated.png"
+            "987654, a_animated,  https://cdn.discordapp.com/avatars/987654/a_animated.gif"
     })
     void buildsDiscordCdnUrlFromAvatarHash(String discordId, String avatarHash, String expectedUrl) {
-        OidcUserInfo userInfo = loadUserInfo(localUser().setDiscordId(discordId).setAvatarUrl(avatarHash), ALL_SCOPES);
+        OidcUserInfo userInfo = loadUserInfo(localUser().setDiscordId(discordId).setDiscordAvatarHash(avatarHash), ALL_SCOPES);
 
         assertThat(userInfo.getPicture()).isEqualTo(expectedUrl);
     }
 
     @Test
     void omitsPictureForAvatarHashWithoutDiscordId() {
-        OidcUserInfo userInfo = loadUserInfo(localUser().setAvatarUrl("a1b2c3"), ALL_SCOPES);
+        OidcUserInfo userInfo = loadUserInfo(localUser().setDiscordAvatarHash("a1b2c3"), ALL_SCOPES);
 
         assertThat(userInfo.getClaims()).doesNotContainKey(StandardClaimNames.PICTURE);
     }

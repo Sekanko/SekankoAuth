@@ -33,8 +33,13 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
 import sekankodev.pl.sekankoauth.authserver.EmailVerificationRequiredFilter;
 import sekankodev.pl.sekankoauth.authserver.OidcUserInfoService;
+import sekankodev.pl.sekankoauth.discord.DiscordLoginFailureHandler;
 import sekankodev.pl.sekankoauth.discord.DiscordLoginSuccessHandler;
 import sekankodev.pl.sekankoauth.discord.DiscordOAuth2Service;
+import sekankodev.pl.sekankoauth.security.ratelimit.LoginAttemptService;
+import sekankodev.pl.sekankoauth.security.ratelimit.LoginLockFilter;
+import sekankodev.pl.sekankoauth.security.ratelimit.RateLimitProperties;
+import sekankodev.pl.sekankoauth.security.ratelimit.RequestRateLimitFilter;
 import sekankodev.pl.sekankoauth.user.UserQueryService;
 
 import java.util.List;
@@ -113,6 +118,7 @@ public class SecurityConfig {
             RequestCache requestCache,
             SecurityContextRepository securityContextRepository,
             DiscordLoginSuccessHandler discordLoginSuccessHandler,
+            DiscordLoginFailureHandler discordLoginFailureHandler,
             RateLimitProperties rateLimitProperties,
             LoginAttemptService loginAttemptService
     ) {
@@ -144,6 +150,7 @@ public class SecurityConfig {
                         .loginPage(LOGIN_PAGE)
                         .userInfoEndpoint(userInfo -> userInfo.userService(discordOAuth2Service))
                         .successHandler(discordLoginSuccessHandler)
+                        .failureHandler(discordLoginFailureHandler)
                         .permitAll()
                 )
                 .build();

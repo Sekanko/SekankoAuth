@@ -1,4 +1,4 @@
-package sekankodev.pl.sekankoauth.security;
+package sekankodev.pl.sekankoauth.security.ratelimit;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;

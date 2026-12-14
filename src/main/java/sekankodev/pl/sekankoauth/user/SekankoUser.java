@@ -22,6 +22,12 @@ import java.util.UUID;
 @Table(name = "sekanko_users")
 @Accessors(chain = true)
 public class SekankoUser {
+    /**
+     * Technical logins of accounts created by a Discord login ({@code discord_<id>}); reserved, local registration
+     * cannot use it.
+     */
+    public static final String DISCORD_LOGIN_PREFIX = "discord_";
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -39,16 +45,28 @@ public class SekankoUser {
      */
     @Column(nullable = false)
     private String login;
+    /**
+     * {@code null} for accounts created by a Discord login: they have no password and cannot use the login form.
+     */
     private String password;
 
     @Column(unique = true, nullable = false)
     private String username;
 
+    /**
+     * Linked Discord account: set on accounts created by a Discord login, and on local accounts linked from /account.
+     */
     @Column(unique = true)
     private String discordId;
 
+    /**
+     * Discord display name (global_name), refreshed on every Discord login.
+     */
     private String nickname;
-    private String avatarUrl;
+    /**
+     * Discord avatar hash (not a URL), refreshed on every Discord login; the URL is built in /userinfo.
+     */
+    private String discordAvatarHash;
     private boolean enabled = true;
 
     @Column(nullable = false, updatable = false)
@@ -80,11 +98,15 @@ public class SekankoUser {
     }
 
     /**
-     * Discord accounts get a random password nobody knows, so password-protected actions
-     * (password change and reset, e-mail change) are not available for them.
+     * Accounts created by a Discord login have no password, so password-protected actions
+     * (password change and reset, e-mail change, unlinking Discord) are not available for them.
      */
     public boolean hasLocalPassword() {
-        return discordId == null;
+        return password != null;
+    }
+
+    public boolean isDiscordLinked() {
+        return discordId != null;
     }
 
     /**

@@ -10,7 +10,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
 import sekankodev.pl.sekankoauth.discord.DiscordErrorCodes;
-import sekankodev.pl.sekankoauth.security.LoginTemporarilyLockedException;
+import sekankodev.pl.sekankoauth.security.ratelimit.LoginTemporarilyLockedException;
 
 /**
  * Maps the authentication exception saved by Spring Security (on redirect to /login?error)

@@ -1,5 +1,6 @@
 package sekankodev.pl.sekankoauth.web;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,6 +15,8 @@ import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import sekankodev.pl.sekankoauth.discord.DiscordAccountService;
+import sekankodev.pl.sekankoauth.discord.DiscordLinkRequest;
 import sekankodev.pl.sekankoauth.emailverification.EmailVerificationService;
 import sekankodev.pl.sekankoauth.emailverification.EmailVerificationService.EmailChangeResult;
 import sekankodev.pl.sekankoauth.emailverification.EmailVerificationService.ResendResult;
@@ -21,7 +24,7 @@ import sekankodev.pl.sekankoauth.user.PasswordChangeService;
 import sekankodev.pl.sekankoauth.user.PasswordChangeService.PasswordChangeResult;
 import sekankodev.pl.sekankoauth.user.UserQueryService;
 import sekankodev.pl.sekankoauth.user.dto.AccountSummary;
-import sekankodev.pl.sekankoauth.user.dto.ChangeEmailForm;
+import sekankodev.pl.sekankoauth.emailverification.dto.ChangeEmailForm;
 import sekankodev.pl.sekankoauth.user.dto.ChangePasswordForm;
 
 import java.time.ZoneId;
@@ -29,7 +32,7 @@ import java.time.format.DateTimeFormatter;
 
 /**
  * Landing page for a logged-in user who did not come from a client application: e-mail verification,
- * e-mail and password change. Results are passed as flash attributes (Post/Redirect/Get), so refreshing
+ * e-mail and password change, linking Discord. Results are passed as flash attributes (Post/Redirect/Get), so refreshing
  * the page does not repeat the action; a form with errors is rendered directly, with the errors next to the fields.
  */
 @Controller
@@ -40,6 +43,9 @@ public class AccountViewController {
     static final String CHANGE_PASSWORD_URL = ACCOUNT_URL + "/password";
     static final String CHANGE_EMAIL_URL = ACCOUNT_URL + "/email";
     static final String CANCEL_EMAIL_CHANGE_URL = CHANGE_EMAIL_URL + "/cancel";
+    static final String LINK_DISCORD_URL = ACCOUNT_URL + "/discord/link";
+    static final String UNLINK_DISCORD_URL = ACCOUNT_URL + "/discord/unlink";
+    static final String DISCORD_AUTHORIZATION_URL = "/oauth2/authorization/discord";
 
     static final String PASSWORD_FORM = "passwordForm";
     static final String EMAIL_FORM = "emailForm";
@@ -51,6 +57,7 @@ public class AccountViewController {
     private final UserQueryService userQueryService;
     private final EmailVerificationService emailVerificationService;
     private final PasswordChangeService passwordChangeService;
+    private final DiscordAccountService discordAccountService;
 
     @Value("${sekanko.mail.time-zone}")
     private ZoneId timeZone;
@@ -144,6 +151,25 @@ public class AccountViewController {
     public String cancelEmailChange(Authentication authentication, RedirectAttributes redirectAttributes) {
         if (emailVerificationService.cancelEmailChange(authentication.getName())) {
             redirectAttributes.addFlashAttribute("accountMessage", "account.email.cancelled");
+            redirectAttributes.addFlashAttribute("accountSuccess", true);
+        }
+        return REDIRECT_TO_ACCOUNT;
+    }
+
+    /**
+     * Starts a Discord login that links the Discord account to this one; the result comes back to /account
+     * as a flash message (set by the Discord login handlers).
+     */
+    @PostMapping(LINK_DISCORD_URL)
+    public String linkDiscord(Authentication authentication, HttpServletRequest request) {
+        DiscordLinkRequest.start(request, authentication.getName());
+        return "redirect:" + DISCORD_AUTHORIZATION_URL;
+    }
+
+    @PostMapping(UNLINK_DISCORD_URL)
+    public String unlinkDiscord(Authentication authentication, RedirectAttributes redirectAttributes) {
+        if (discordAccountService.unlink(authentication.getName())) {
+            redirectAttributes.addFlashAttribute("accountMessage", "account.discord.unlinked");
             redirectAttributes.addFlashAttribute("accountSuccess", true);
         }
         return REDIRECT_TO_ACCOUNT;

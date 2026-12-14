@@ -83,12 +83,12 @@ class SekankoUserDetailsServiceTest {
     }
 
     @Test
-    void passesMissingPasswordThroughAsNull() {
-        // Spring Security 7 allows password-less UserDetails (passkeys, one-time tokens);
-        // the form login then fails in the password encoder, not here
+    void treatsAccountWithoutPasswordAsNotFound() {
+        // accounts created by a Discord login have no password; the form answers "bad credentials" like for an unknown login
         when(userRepo.findByLogin("johnny")).thenReturn(Optional.of(user("johnny", null, "ROLE_USER")));
 
-        assertThat(service.loadUserByUsername("johnny").getPassword()).isNull();
+        assertThatThrownBy(() -> service.loadUserByUsername("johnny"))
+                .isInstanceOf(UsernameNotFoundException.class);
     }
 
     @Test

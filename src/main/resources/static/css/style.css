@@ -463,3 +463,10 @@ input.input-error:focus {
 .logout-form {
   margin-top: 1.5rem;
 }
+
+.section-title {
+  margin-bottom: 0.5rem;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--text-label);
+}

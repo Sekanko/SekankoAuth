@@ -3,7 +3,6 @@ package sekankodev.pl.sekankoauth.authserver;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.Strings;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
@@ -18,6 +17,7 @@ import sekankodev.pl.sekankoauth.user.SekankoUserRepository;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Builds the /userinfo response from the database instead of copying ID token claims (Spring's default).
@@ -28,7 +28,16 @@ import java.util.Set;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class OidcUserInfoService {
-    private static final String DISCORD_AVATAR_URL = "https://cdn.discordapp.com/avatars/%s/%s.png";
+    private static final String DISCORD_AVATAR_URL = "https://cdn.discordapp.com/avatars/%s/%s.%s";
+    /**
+     * Discord marks animated avatars with this hash prefix; they are served as GIF.
+     */
+    private static final String ANIMATED_AVATAR_PREFIX = "a_";
+    /**
+     * Discord avatar hashes are hex, with the {@code a_} prefix for animated ones; anything else (e.g. a URL)
+     * must not be pasted into the CDN URL.
+     */
+    private static final Pattern AVATAR_HASH = Pattern.compile("[A-Za-z0-9_]+");
 
     private final SekankoUserRepository userRepo;
 
@@ -75,16 +84,15 @@ public class OidcUserInfoService {
     }
 
     /**
-     * For Discord accounts the avatar column holds the Discord avatar hash, not a URL.
+     * Built from the Discord avatar hash; {@code null} when there is none (no avatar, Discord not linked,
+     * or a value that is not an avatar hash).
      */
     private static String pictureUrl(SekankoUser user) {
-        String avatar = user.getAvatarUrl();
-        if (StringUtils.isBlank(avatar)) {
+        String hash = user.getDiscordAvatarHash();
+        if (hash == null || !AVATAR_HASH.matcher(hash).matches() || user.getDiscordId() == null) {
             return null;
         }
-        if (Strings.CI.startsWithAny(avatar, "http://", "https://")) {
-            return avatar;
-        }
-        return user.getDiscordId() != null ? DISCORD_AVATAR_URL.formatted(user.getDiscordId(), avatar) : null;
+        String extension = hash.startsWith(ANIMATED_AVATAR_PREFIX) ? "gif" : "png";
+        return DISCORD_AVATAR_URL.formatted(user.getDiscordId(), hash, extension);
     }
 }

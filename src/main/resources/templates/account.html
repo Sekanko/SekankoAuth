@@ -100,6 +100,19 @@
             </details>
         </th:block>
 
+        <section class="account-section">
+            <h2 class="section-title" th:text="#{account.discord.title}">Discord</h2>
+            <p class="section-info" th:text="${account.discordLinked} ? #{account.discord.linkedInfo} : #{account.discord.notLinkedInfo}">
+                Konto jest połączone z Discordem.
+            </p>
+            <form th:if="${account.discordLinked and account.localPassword}" th:action="@{/account/discord/unlink}" method="post">
+                <button type="submit" class="btn btn-secondary" th:text="#{account.discord.unlink}">Odłącz Discorda</button>
+            </form>
+            <form th:if="${!account.discordLinked and account.localPassword}" th:action="@{/account/discord/link}" method="post">
+                <button type="submit" class="btn btn-discord" th:text="#{account.discord.link}">Połącz z Discordem</button>
+            </form>
+        </section>
+
         <form class="logout-form" th:action="@{/logout}" method="post">
             <button type="submit" class="btn btn-primary" th:text="#{account.logout}">Wyloguj się</button>
         </form>

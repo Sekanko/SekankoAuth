@@ -12,17 +12,16 @@ import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
+import sekankodev.pl.sekankoauth.discord.DiscordAccountService.LinkResult;
 import sekankodev.pl.sekankoauth.user.SekankoUser;
 import sekankodev.pl.sekankoauth.user.UserAuthorities;
-import sekankodev.pl.sekankoauth.user.UserRegistrationService;
-import sekankodev.pl.sekankoauth.user.dto.DiscordProfile;
-import sekankodev.pl.sekankoauth.user.exception.DiscordEmailAlreadyInUseException;
 
 import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Loads the Discord user and links it to a local account (created on the first login).
+ * Loads the Discord user and finds its local account (created on the first login), or - when the logged-in user
+ * started linking on /account ({@link DiscordLinkRequest}) - links it to the logged-in account.
  * <p>
  * Exceptions thrown here must be {@link OAuth2AuthenticationException}s - only those are turned by
  * Spring Security into a redirect to /login?error. Anything else ends up as a 500 error page,
@@ -36,8 +35,13 @@ public class DiscordOAuth2Service implements OAuth2UserService<OAuth2UserRequest
      * Attribute added to the returned {@link OAuth2User}; its value (the local login) becomes the principal name.
      */
     public static final String LOCAL_LOGIN_ATTRIBUTE = "sekanko_login";
+    /**
+     * Attribute added to the returned {@link OAuth2User} when the login linked Discord to the logged-in account
+     * ({@link DiscordLinkRequest}).
+     */
+    public static final String LINKED_ATTRIBUTE = "sekanko_linked";
 
-    private final UserRegistrationService registrationService;
+    private final DiscordAccountService accountService;
     private final DefaultOAuth2UserService delegate;
 
     /**
@@ -48,10 +52,15 @@ public class DiscordOAuth2Service implements OAuth2UserService<OAuth2UserRequest
     public OAuth2User loadUser(OAuth2UserRequest userRequest) throws OAuth2AuthenticationException {
         OAuth2User discordUser = delegate.loadUser(userRequest);
         DiscordProfile profile = toProfile(discordUser);
+        String loginToLink = DiscordLinkRequest.loginToLink().orElse(null);
 
         SekankoUser user;
         try {
-            user = registrationService.findOrRegisterDiscordUser(profile);
+            user = loginToLink != null
+                    ? link(loginToLink, profile)
+                    : accountService.findOrRegisterDiscordUser(profile);
+        } catch (OAuth2AuthenticationException e) {
+            throw e;
         } catch (DiscordEmailAlreadyInUseException e) {
             throw authError(DiscordErrorCodes.EMAIL_IN_USE, e.getMessage(), e);
         } catch (DataIntegrityViolationException e) {
@@ -70,7 +79,23 @@ public class DiscordOAuth2Service implements OAuth2UserService<OAuth2UserRequest
 
         Map<String, Object> attributes = new HashMap<>(discordUser.getAttributes());
         attributes.put(LOCAL_LOGIN_ATTRIBUTE, user.getLogin());
+        if (loginToLink != null) {
+            attributes.put(LINKED_ATTRIBUTE, true);
+        }
         return new DefaultOAuth2User(UserAuthorities.of(user), attributes, LOCAL_LOGIN_ATTRIBUTE);
+    }
+
+    private SekankoUser link(String login, DiscordProfile profile) {
+        LinkResult result = accountService.link(login, profile);
+        return switch (result.status()) {
+            case LINKED -> result.user();
+            case DISCORD_IN_USE -> throw authError(DiscordErrorCodes.LINK_DISCORD_IN_USE,
+                    "Discord account is already linked to another account", null);
+            case OTHER_DISCORD_LINKED -> throw authError(DiscordErrorCodes.LINK_OTHER_DISCORD_LINKED,
+                    "Account is already linked to another Discord account", null);
+            case NOT_SUPPORTED -> throw authError(DiscordErrorCodes.LINK_NOT_SUPPORTED,
+                    "Account cannot be linked to Discord", null);
+        };
     }
 
     private static DiscordProfile toProfile(OAuth2User discordUser) {
@@ -80,8 +105,8 @@ public class DiscordOAuth2Service implements OAuth2UserService<OAuth2UserRequest
             throw authError(DiscordErrorCodes.INVALID_USER_INFO, "Discord did not return required user data (id, username)", null);
         }
 
-        // An unverified Discord e-mail is not proof of ownership: storing it would let anyone squat on
-        // someone else's address (unique column) and expose it to clients as email_verified.
+        // An unverified Discord e-mail is not proof of ownership: storing it as verified would let anyone take
+        // someone else's address and expose it to clients as email_verified.
         Boolean emailVerified = discordUser.getAttribute("verified");
         String verifiedEmail = Boolean.TRUE.equals(emailVerified) ? discordUser.getAttribute("email") : null;
 

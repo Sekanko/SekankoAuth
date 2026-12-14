@@ -20,9 +20,6 @@ import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.oauth2.core.user.OAuth2UserAuthority;
 import sekankodev.pl.sekankoauth.role.Role;
 import sekankodev.pl.sekankoauth.user.SekankoUser;
-import sekankodev.pl.sekankoauth.user.UserRegistrationService;
-import sekankodev.pl.sekankoauth.user.dto.DiscordProfile;
-import sekankodev.pl.sekankoauth.user.exception.DiscordEmailAlreadyInUseException;
 
 import java.util.Collection;
 import java.util.HashMap;
@@ -42,7 +39,7 @@ class DiscordOAuth2ServiceTest {
     private static final String LOCAL_LOGIN = "discord_123456";
 
     @Mock
-    private UserRegistrationService registrationService;
+    private DiscordAccountService accountService;
     @Mock
     private DefaultOAuth2UserService delegate;
 
@@ -112,7 +109,7 @@ class DiscordOAuth2ServiceTest {
     @Test
     void returnsUserNamedAfterLocalLoginWithLocalRoles() {
         stubDiscord(discordAttributes());
-        when(registrationService.findOrRegisterDiscordUser(any())).thenReturn(localUser("ROLE_USER", "ROLE_ADMIN"));
+        when(accountService.findOrRegisterDiscordUser(any())).thenReturn(localUser("ROLE_USER", "ROLE_ADMIN"));
 
         OAuth2User result = service.loadUser(request);
 
@@ -127,7 +124,7 @@ class DiscordOAuth2ServiceTest {
     void keepsDiscordAttributesWithoutModifyingTheOriginal() {
         Map<String, Object> attributes = discordAttributes();
         stubDiscord(attributes);
-        when(registrationService.findOrRegisterDiscordUser(any())).thenReturn(localUser("ROLE_USER"));
+        when(accountService.findOrRegisterDiscordUser(any())).thenReturn(localUser("ROLE_USER"));
 
         OAuth2User result = service.loadUser(request);
 
@@ -138,11 +135,11 @@ class DiscordOAuth2ServiceTest {
     @Test
     void passesDiscordDataToRegistration() {
         stubDiscord(discordAttributes());
-        when(registrationService.findOrRegisterDiscordUser(any())).thenReturn(localUser("ROLE_USER"));
+        when(accountService.findOrRegisterDiscordUser(any())).thenReturn(localUser("ROLE_USER"));
 
         service.loadUser(request);
 
-        verify(registrationService).findOrRegisterDiscordUser(profile.capture());
+        verify(accountService).findOrRegisterDiscordUser(profile.capture());
         assertThat(profile.getValue())
                 .isEqualTo(new DiscordProfile("123456", "neo", "Neo The One", "Neo@Example.com", "a1b2c3"));
     }
@@ -151,11 +148,11 @@ class DiscordOAuth2ServiceTest {
     void passesNullsForMissingOptionalAttributes() {
         Map<String, Object> attributes = new HashMap<>(Map.of("id", "123456", "username", "neo"));
         stubDiscord(attributes);
-        when(registrationService.findOrRegisterDiscordUser(any())).thenReturn(localUser("ROLE_USER"));
+        when(accountService.findOrRegisterDiscordUser(any())).thenReturn(localUser("ROLE_USER"));
 
         service.loadUser(request);
 
-        verify(registrationService).findOrRegisterDiscordUser(profile.capture());
+        verify(accountService).findOrRegisterDiscordUser(profile.capture());
         assertThat(profile.getValue()).isEqualTo(new DiscordProfile("123456", "neo", null, null, null));
     }
 
@@ -164,11 +161,11 @@ class DiscordOAuth2ServiceTest {
         Map<String, Object> attributes = discordAttributes();
         attributes.put("verified", false);
         stubDiscord(attributes);
-        when(registrationService.findOrRegisterDiscordUser(any())).thenReturn(localUser("ROLE_USER"));
+        when(accountService.findOrRegisterDiscordUser(any())).thenReturn(localUser("ROLE_USER"));
 
         service.loadUser(request);
 
-        verify(registrationService).findOrRegisterDiscordUser(profile.capture());
+        verify(accountService).findOrRegisterDiscordUser(profile.capture());
         assertThat(profile.getValue().verifiedEmail()).isNull();
     }
 
@@ -177,18 +174,18 @@ class DiscordOAuth2ServiceTest {
         Map<String, Object> attributes = discordAttributes();
         attributes.remove("verified");
         stubDiscord(attributes);
-        when(registrationService.findOrRegisterDiscordUser(any())).thenReturn(localUser("ROLE_USER"));
+        when(accountService.findOrRegisterDiscordUser(any())).thenReturn(localUser("ROLE_USER"));
 
         service.loadUser(request);
 
-        verify(registrationService).findOrRegisterDiscordUser(profile.capture());
+        verify(accountService).findOrRegisterDiscordUser(profile.capture());
         assertThat(profile.getValue().verifiedEmail()).isNull();
     }
 
     @Test
     void returnsUserWithoutAuthoritiesWhenLocalAccountHasNoRoles() {
         stubDiscord(discordAttributes());
-        when(registrationService.findOrRegisterDiscordUser(any())).thenReturn(localUser());
+        when(accountService.findOrRegisterDiscordUser(any())).thenReturn(localUser());
 
         assertThat(service.loadUser(request).getAuthorities()).isEmpty();
     }
@@ -207,7 +204,7 @@ class DiscordOAuth2ServiceTest {
                 .extracting(OAuth2Error::getErrorCode)
                 .isEqualTo(DiscordErrorCodes.INVALID_USER_INFO);
 
-        verifyNoInteractions(registrationService);
+        verifyNoInteractions(accountService);
     }
 
     @ParameterizedTest
@@ -225,14 +222,14 @@ class DiscordOAuth2ServiceTest {
                 .extracting(OAuth2Error::getErrorCode)
                 .isEqualTo(DiscordErrorCodes.INVALID_USER_INFO);
 
-        verifyNoInteractions(registrationService);
+        verifyNoInteractions(accountService);
     }
 
     @Test
     void mapsEmailInUseToOAuth2Error() {
         stubDiscord(discordAttributes());
         DiscordEmailAlreadyInUseException emailInUse = new DiscordEmailAlreadyInUseException();
-        when(registrationService.findOrRegisterDiscordUser(any())).thenThrow(emailInUse);
+        when(accountService.findOrRegisterDiscordUser(any())).thenThrow(emailInUse);
 
         assertThatThrownBy(() -> service.loadUser(request))
                 .isInstanceOf(OAuth2AuthenticationException.class)
@@ -248,7 +245,7 @@ class DiscordOAuth2ServiceTest {
     void mapsConstraintViolationToAccountConflict() {
         stubDiscord(discordAttributes());
         DataIntegrityViolationException conflict = new DataIntegrityViolationException("uk_sekanko_users_username");
-        when(registrationService.findOrRegisterDiscordUser(any())).thenThrow(conflict);
+        when(accountService.findOrRegisterDiscordUser(any())).thenThrow(conflict);
 
         assertThatThrownBy(() -> service.loadUser(request))
                 .isInstanceOf(OAuth2AuthenticationException.class)
@@ -263,7 +260,7 @@ class DiscordOAuth2ServiceTest {
         // anything that is not an OAuth2AuthenticationException would end as a 500 page in the filter chain
         stubDiscord(discordAttributes());
         IllegalStateException unexpected = new IllegalStateException("db down");
-        when(registrationService.findOrRegisterDiscordUser(any())).thenThrow(unexpected);
+        when(accountService.findOrRegisterDiscordUser(any())).thenThrow(unexpected);
 
         assertThatThrownBy(() -> service.loadUser(request))
                 .isInstanceOf(OAuth2AuthenticationException.class)
@@ -279,7 +276,7 @@ class DiscordOAuth2ServiceTest {
     @Test
     void rejectsDisabledAccount() {
         stubDiscord(discordAttributes());
-        when(registrationService.findOrRegisterDiscordUser(any())).thenReturn(localUser("ROLE_USER").setEnabled(false));
+        when(accountService.findOrRegisterDiscordUser(any())).thenReturn(localUser("ROLE_USER").setEnabled(false));
 
         assertThatThrownBy(() -> service.loadUser(request))
                 .isInstanceOf(OAuth2AuthenticationException.class)
@@ -300,6 +297,6 @@ class DiscordOAuth2ServiceTest {
 
         assertThatThrownBy(() -> service.loadUser(request)).isSameAs(discordDown);
 
-        verifyNoInteractions(registrationService);
+        verifyNoInteractions(accountService);
     }
 }

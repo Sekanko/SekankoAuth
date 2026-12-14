@@ -1,4 +1,4 @@
-package sekankodev.pl.sekankoauth.security;
+package sekankodev.pl.sekankoauth.security.ratelimit;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 

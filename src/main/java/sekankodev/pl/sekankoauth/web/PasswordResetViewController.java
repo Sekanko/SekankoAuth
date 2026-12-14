@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import sekankodev.pl.sekankoauth.passwordreset.PasswordResetService;
 import sekankodev.pl.sekankoauth.passwordreset.PasswordResetTokenService.ResetStatus;
-import sekankodev.pl.sekankoauth.user.dto.ResetPasswordForm;
+import sekankodev.pl.sekankoauth.passwordreset.dto.ResetPasswordForm;
 
 import static sekankodev.pl.sekankoauth.passwordreset.PasswordResetService.RESET_PATH;
 

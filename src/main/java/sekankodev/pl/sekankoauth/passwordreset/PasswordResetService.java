@@ -13,7 +13,7 @@ import sekankodev.pl.sekankoauth.mail.MailService;
 import sekankodev.pl.sekankoauth.passwordreset.PasswordResetTokenService.IssuedResetToken;
 import sekankodev.pl.sekankoauth.passwordreset.PasswordResetTokenService.ResetResult;
 import sekankodev.pl.sekankoauth.passwordreset.PasswordResetTokenService.ResetStatus;
-import sekankodev.pl.sekankoauth.security.LoginAttemptService;
+import sekankodev.pl.sekankoauth.security.ratelimit.LoginAttemptService;
 
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;

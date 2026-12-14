@@ -1,4 +1,4 @@
-package sekankodev.pl.sekankoauth.user.exception;
+package sekankodev.pl.sekankoauth.discord;
 
 /**
  * Thrown on first Discord login when the Discord account's e-mail already belongs to another (e.g. local) account.
