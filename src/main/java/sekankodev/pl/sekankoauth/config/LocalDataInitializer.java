@@ -12,6 +12,7 @@ import org.springframework.security.oauth2.server.authorization.client.Registere
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
 import org.springframework.stereotype.Component;
+import sekankodev.pl.sekankoauth.authserver.TokenProperties;
 import sekankodev.pl.sekankoauth.user.SekankoUserRepository;
 import sekankodev.pl.sekankoauth.user.UserRegistrationService;
 import sekankodev.pl.sekankoauth.user.dto.RegisterRequest;
@@ -31,11 +32,13 @@ public class LocalDataInitializer implements CommandLineRunner {
     private static final String TEST_PASSWORD = "1234";
     private static final String HUB_CLIENT_ID = "sekanko-hub";
     private static final String HUB_CLIENT_SECRET = "hub-secret";
+    private static final String HUB_URL = "http://127.0.0.1:3000";
 
     private final UserRegistrationService registrationService;
     private final SekankoUserRepository userRepository;
     private final RegisteredClientRepository registeredClientRepository;
     private final PasswordEncoder passwordEncoder;
+    private final TokenProperties tokenProperties;
 
     @Override
     public void run(String... args) {
@@ -62,24 +65,37 @@ public class LocalDataInitializer implements CommandLineRunner {
         if (existing == null) {
             registeredClientRepository.save(hubClient());
             log.info("OAuth2 client registered: {} / {}", HUB_CLIENT_ID, HUB_CLIENT_SECRET);
-        } else if (!existing.getScopes().contains(OidcScopes.EMAIL)) {
-            registeredClientRepository.save(RegisteredClient.from(existing).scope(OidcScopes.EMAIL).build());
-            log.info("OAuth2 client {}: added scope '{}'", HUB_CLIENT_ID, OidcScopes.EMAIL);
+            return;
+        }
+        RegisteredClient updated = withCurrentSettings(RegisteredClient.from(existing)).build();
+        if (!updated.equals(existing)) {
+            registeredClientRepository.save(updated);
+            log.info("OAuth2 client {} updated: scopes, post-logout redirect URI and token settings", HUB_CLIENT_ID);
         }
     }
 
+    /**
+     * Settings added after the client was first registered; applied to an existing client too
+     * (id and secret are kept).
+     */
+    private RegisteredClient.Builder withCurrentSettings(RegisteredClient.Builder client) {
+        return client
+                .scope(OidcScopes.OPENID)
+                .scope(OidcScopes.PROFILE)
+                .scope(OidcScopes.EMAIL)
+                .postLogoutRedirectUri(HUB_URL + "/")
+                .tokenSettings(tokenProperties.toTokenSettings());
+    }
+
     private RegisteredClient hubClient() {
-        return RegisteredClient.withId(UUID.randomUUID().toString())
+        return withCurrentSettings(RegisteredClient.withId(UUID.randomUUID().toString())
                 .clientId(HUB_CLIENT_ID)
                 .clientSecret(passwordEncoder.encode(HUB_CLIENT_SECRET))
                 .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
                 .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
-                .redirectUri("http://127.0.0.1:3000/login/oauth2/code/" + HUB_CLIENT_ID)
-                .scope(OidcScopes.OPENID)
-                .scope(OidcScopes.PROFILE)
-                .scope(OidcScopes.EMAIL)
-                .clientSettings(ClientSettings.builder().requireAuthorizationConsent(true).build())
+                .redirectUri(HUB_URL + "/login/oauth2/code/" + HUB_CLIENT_ID)
+                .clientSettings(ClientSettings.builder().requireAuthorizationConsent(true).build()))
                 .build();
     }
 }

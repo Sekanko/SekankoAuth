@@ -6,6 +6,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -14,10 +15,13 @@ import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.core.oidc.OidcScopes;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
+import sekankodev.pl.sekankoauth.authserver.TokenProperties;
 import sekankodev.pl.sekankoauth.user.SekankoUserRepository;
 import sekankodev.pl.sekankoauth.user.UserRegistrationService;
 import sekankodev.pl.sekankoauth.user.dto.RegisterRequest;
 import sekankodev.pl.sekankoauth.user.exception.UserAlreadyExistsException;
+
+import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
@@ -42,6 +46,9 @@ class LocalDataInitializerTest {
     private RegisteredClientRepository registeredClientRepository;
     @Mock
     private PasswordEncoder passwordEncoder;
+    @Spy
+    private TokenProperties tokenProperties =
+            new TokenProperties(Duration.ofMinutes(15), Duration.ofDays(30), Duration.ofMinutes(5));
 
     @InjectMocks
     private LocalDataInitializer initializer;
@@ -70,8 +77,11 @@ class LocalDataInitializerTest {
     }
 
     private void stubClientUpToDate() {
-        when(registeredClientRepository.findByClientId(HUB))
-                .thenReturn(hubClient(OidcScopes.OPENID, OidcScopes.PROFILE, OidcScopes.EMAIL).build());
+        RegisteredClient upToDate = hubClient(OidcScopes.OPENID, OidcScopes.PROFILE, OidcScopes.EMAIL)
+                .postLogoutRedirectUri("http://127.0.0.1:3000/")
+                .tokenSettings(tokenProperties.toTokenSettings())
+                .build();
+        when(registeredClientRepository.findByClientId(HUB)).thenReturn(upToDate);
     }
 
     @Test

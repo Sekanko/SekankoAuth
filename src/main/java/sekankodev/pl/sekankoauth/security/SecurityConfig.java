@@ -16,6 +16,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
+import org.springframework.security.oauth2.server.authorization.oidc.web.authentication.OidcLogoutAuthenticationSuccessHandler;
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
@@ -32,6 +33,7 @@ import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
 import sekankodev.pl.sekankoauth.authserver.EmailVerificationRequiredFilter;
+import sekankodev.pl.sekankoauth.authserver.OidcLogoutHandler;
 import sekankodev.pl.sekankoauth.authserver.OidcUserInfoService;
 import sekankodev.pl.sekankoauth.discord.DiscordLoginFailureHandler;
 import sekankodev.pl.sekankoauth.discord.DiscordLoginSuccessHandler;
@@ -73,9 +75,12 @@ public class SecurityConfig {
             SecurityContextRepository securityContextRepository,
             OidcUserInfoService oidcUserInfoService,
             UserQueryService userQueryService,
-            AuthorizationServerSettings authorizationServerSettings
+            AuthorizationServerSettings authorizationServerSettings,
+            OidcLogoutHandler oidcLogoutHandler
     ) {
         OAuth2AuthorizationServerConfigurer authorizationServerConfigurer = new OAuth2AuthorizationServerConfigurer();
+        OidcLogoutAuthenticationSuccessHandler logoutSuccessHandler = new OidcLogoutAuthenticationSuccessHandler();
+        logoutSuccessHandler.setLogoutHandler(oidcLogoutHandler);
         return http
                 .securityMatcher(authorizationServerConfigurer.getEndpointsMatcher())
                 .with(authorizationServerConfigurer, authorizationServer -> authorizationServer
@@ -86,6 +91,8 @@ public class SecurityConfig {
                                                 context.getAccessToken().getScopes()
                                         )
                                 ))
+                                // RP-initiated logout (/connect/logout): also revokes the client's tokens
+                                .logoutEndpoint(logout -> logout.logoutResponseHandler(logoutSuccessHandler))
                         )
                 )
                 .authorizeHttpRequests(authorize -> authorize

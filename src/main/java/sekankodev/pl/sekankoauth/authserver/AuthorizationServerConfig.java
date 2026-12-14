@@ -6,6 +6,7 @@ import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.ClassPathResource;
@@ -24,10 +25,12 @@ import java.security.KeyStore;
 
 /**
  * OAuth2 Authorization Server infrastructure: JDBC storage of clients, authorizations and consents,
- * and the RSA key used to sign tokens. The security filter chain is in
+ * the RSA key used to sign tokens and token lifetimes for clients ({@link TokenProperties}). The issuer is
+ * {@code spring.security.oauth2.authorizationserver.issuer}. The security filter chain is in
  * {@link sekankodev.pl.sekankoauth.security.SecurityConfig}.
  */
 @Configuration
+@EnableConfigurationProperties(TokenProperties.class)
 public class AuthorizationServerConfig {
     @Value("${jwt.keystore.file}")
     private String keyStoreFile;

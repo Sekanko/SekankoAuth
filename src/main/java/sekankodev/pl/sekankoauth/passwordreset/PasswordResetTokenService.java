@@ -1,8 +1,10 @@
 package sekankodev.pl.sekankoauth.passwordreset;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +21,7 @@ import java.util.UUID;
  * Database part of the password reset. Each method runs in its own transaction, so e-mails are sent
  * by {@link PasswordResetService} outside of any transaction.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class PasswordResetTokenService {
@@ -89,6 +92,18 @@ public class PasswordResetTokenService {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void revoke(UUID tokenId) {
         tokenRepo.deleteById(tokenId);
+    }
+
+    /**
+     * Expired tokens can no longer be used; they are only removed here, or when the user gets a new one.
+     */
+    @Scheduled(cron = "${sekanko.cleanup.cron}")
+    @Transactional
+    public void deleteExpired() {
+        int deleted = tokenRepo.deleteExpired(Instant.now());
+        if (deleted > 0) {
+            log.info("Removed {} expired password reset tokens", deleted);
+        }
     }
 
     /**
