@@ -20,9 +20,23 @@
             Logowanie zakończone pomyślnie. Możesz wrócić do aplikacji lub zamknąć tę stronę.
         </div>
 
-        <form th:action="@{/logout}" method="post">
-            <button type="submit" class="btn btn-primary" th:text="#{account.logout}">Wyloguj się</button>
-        </form>
+        <div role="status" th:if="${verificationMessage}"
+             th:class="${verificationSuccess} ? 'success-msg' : 'error-msg'"
+             th:text="#{${verificationMessage}}">Wysłaliśmy e-mail weryfikacyjny.</div>
+
+        <div class="notice-msg" th:if="${unverifiedEmail}"
+             th:text="#{account.verification.pending(${unverifiedEmail})}">
+            Adres marian@poczta.pl nie został jeszcze potwierdzony.
+        </div>
+
+        <div class="account-actions">
+            <form th:if="${unverifiedEmail}" th:action="@{/account/verification-email}" method="post">
+                <button type="submit" class="btn btn-secondary" th:text="#{account.verification.resend}">Wyślij ponownie e-mail weryfikacyjny</button>
+            </form>
+            <form th:action="@{/logout}" method="post">
+                <button type="submit" class="btn btn-primary" th:text="#{account.logout}">Wyloguj się</button>
+            </form>
+        </div>
     </div>
 </body>
 </html>

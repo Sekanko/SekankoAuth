@@ -1,4 +1,4 @@
-# Local development only: starts just the PostgreSQL database.
+# Local development only: PostgreSQL and Mailpit (catches all outgoing e-mails, web UI: http://localhost:8025).
 # Usage: docker compose -f compose.local.yaml up -d
 # Reset data: docker compose -f compose.local.yaml down -v
 services:
@@ -18,6 +18,13 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: sekanko-auth-mailpit
+    ports:
+      - "127.0.0.1:1025:1025" # SMTP
+      - "127.0.0.1:8025:8025" # web UI
 
 volumes:
   sekanko-auth-db-data:
