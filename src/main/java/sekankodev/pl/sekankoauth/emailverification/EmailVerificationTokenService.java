@@ -3,6 +3,7 @@ package sekankodev.pl.sekankoauth.emailverification;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -11,6 +12,8 @@ import sekankodev.pl.sekankoauth.common.util.EmailNormalizer;
 import sekankodev.pl.sekankoauth.common.util.SecureTokens;
 import sekankodev.pl.sekankoauth.user.SekankoUser;
 import sekankodev.pl.sekankoauth.user.SekankoUserRepository;
+import sekankodev.pl.sekankoauth.user.event.EmailChangeRequestedEvent;
+import sekankodev.pl.sekankoauth.user.event.EmailChangedEvent;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -45,6 +48,7 @@ public class EmailVerificationTokenService {
 
     private final EmailVerificationTokenRepository tokenRepo;
     private final SekankoUserRepository userRepo;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Value("${sekanko.mail.verification.token-ttl}")
     private Duration tokenTtl;
@@ -105,6 +109,7 @@ public class EmailVerificationTokenService {
             return IssueResult.of(IssueStatus.TOO_SOON);
         }
         user.setPendingEmail(email);
+        eventPublisher.publishEvent(new EmailChangeRequestedEvent(user.getLogin(), email));
         return new IssueResult(IssueStatus.ISSUED, newToken(user, email, now));
     }
 
@@ -206,7 +211,10 @@ public class EmailVerificationTokenService {
         }
 
         if (pendingChange) {
+            // the owner is warned at the old address, but only if it was confirmed (an unconfirmed one may be a typo)
+            String oldVerifiedEmail = user.verifiedEmail();
             user.setEmail(address).setPendingEmail(null);
+            eventPublisher.publishEvent(new EmailChangedEvent(user.getLogin(), user.getDisplayName(), oldVerifiedEmail, address));
         }
         user.setEmailVerified(true);
         tokenRepo.deleteAllByUserId(user.getId());

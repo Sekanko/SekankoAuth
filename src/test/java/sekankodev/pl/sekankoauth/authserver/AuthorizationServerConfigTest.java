@@ -13,6 +13,7 @@ import com.nimbusds.jose.proc.SecurityContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.BadJwtException;
@@ -27,10 +28,17 @@ import org.springframework.security.oauth2.server.authorization.JdbcOAuth2Author
 import org.springframework.security.oauth2.server.authorization.JdbcOAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.client.JdbcRegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
-import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.KeyStore;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -53,14 +61,22 @@ class AuthorizationServerConfigTest {
     @BeforeEach
     void setUp() {
         config = new AuthorizationServerConfig();
-        configureKeystore(KEYSTORE_FILE, KEYSTORE_PASSWORD, KEY_ALIAS, KEYSTORE_PASSWORD);
     }
 
-    private void configureKeystore(String file, String storePassword, String alias, String keyPassword) {
-        ReflectionTestUtils.setField(config, "keyStoreFile", file);
-        ReflectionTestUtils.setField(config, "keyStorePassword", storePassword);
-        ReflectionTestUtils.setField(config, "keyAlias", alias);
-        ReflectionTestUtils.setField(config, "keyPassword", keyPassword);
+    private static JwkProperties properties(String file, String storePassword, JwkProperties.Key... keys) {
+        return properties(new ClassPathResource(file), storePassword, keys);
+    }
+
+    private static JwkProperties properties(Resource keystore, String storePassword, JwkProperties.Key... keys) {
+        return new JwkProperties(keystore, storePassword, List.of(keys));
+    }
+
+    private static JwkProperties.Key key(String alias, String password) {
+        return new JwkProperties.Key(alias, password);
+    }
+
+    private static JwkProperties validProperties() {
+        return properties(KEYSTORE_FILE, KEYSTORE_PASSWORD, key(KEY_ALIAS, KEYSTORE_PASSWORD));
     }
 
     private static List<JWK> allKeys(JWKSource<SecurityContext> source) throws Exception {
@@ -131,7 +147,7 @@ class AuthorizationServerConfigTest {
 
         @Test
         void loadsSingleRsaPrivateKeyFromKeystore() throws Exception {
-            List<JWK> keys = allKeys(config.jwkSource());
+            List<JWK> keys = allKeys(config.jwkSource(validProperties()));
 
             assertThat(keys).singleElement().isInstanceOfSatisfying(RSAKey.class, key -> {
                 assertThat(key.isPrivate()).isTrue();
@@ -144,44 +160,88 @@ class AuthorizationServerConfigTest {
         @Test
         void loadsTheSameKeyEveryTime() throws Exception {
             // tokens must stay valid after a restart, so the key is read from the keystore, not generated
-            RSAKey first = (RSAKey) allKeys(config.jwkSource()).getFirst();
-            RSAKey second = (RSAKey) allKeys(config.jwkSource()).getFirst();
+            RSAKey first = (RSAKey) allKeys(config.jwkSource(validProperties())).getFirst();
+            RSAKey second = (RSAKey) allKeys(config.jwkSource(validProperties())).getFirst();
 
             // RSAKey.equals() also compares the KeyStore instance, so compare the key itself (RFC 7638 thumbprint)
             assertThat(second.computeThumbprint()).isEqualTo(first.computeThumbprint());
         }
 
         @Test
-        void failsForMissingKeystoreFile() {
-            configureKeystore("missing-keys.p12", KEYSTORE_PASSWORD, KEY_ALIAS, KEYSTORE_PASSWORD);
+        void publishesEveryConfiguredKeyInConfiguredOrder(@TempDir Path dir) throws Exception {
+            Path keystore = keystoreWithAliases(dir, "rotated-in", KEY_ALIAS);
 
-            assertThatThrownBy(() -> config.jwkSource()).isInstanceOf(FileNotFoundException.class);
+            List<JWK> keys = allKeys(config.jwkSource(properties(new FileSystemResource(keystore), KEYSTORE_PASSWORD,
+                    key("rotated-in", KEYSTORE_PASSWORD), key(KEY_ALIAS, KEYSTORE_PASSWORD))));
+
+            // JWKSource does not promise an order, the encoder picks the signing key by the kid header
+            assertThat(keys).extracting(JWK::getKeyID).containsExactlyInAnyOrder("rotated-in", KEY_ALIAS);
+        }
+
+        @Test
+        void encoderPicksTheSigningKeyByKidOnlyWhenSeveralKeysArePublished(@TempDir Path dir) throws Exception {
+            Path keystore = keystoreWithAliases(dir, "rotated-in");
+            NimbusJwtEncoder encoder = new NimbusJwtEncoder(config.jwkSource(properties(new FileSystemResource(keystore),
+                    KEYSTORE_PASSWORD, key("rotated-in", KEYSTORE_PASSWORD), key(KEY_ALIAS, KEYSTORE_PASSWORD))));
+            JwtClaimsSet claims = JwtClaimsSet.builder().subject("johnny").build();
+
+            Jwt signed = encoder.encode(JwtEncoderParameters.from(
+                    JwsHeader.with(SignatureAlgorithm.RS256).keyId("rotated-in").build(), claims));
+
+            assertThat(signed.getHeaders()).containsEntry("kid", "rotated-in");
+            assertThatThrownBy(() -> encoder.encode(JwtEncoderParameters.from(
+                    JwsHeader.with(SignatureAlgorithm.RS256).build(), claims)))
+                    .hasMessageContaining("multiple");
+        }
+
+        @Test
+        void failsForMissingKeystoreFile() {
+            assertThatThrownBy(() -> config.jwkSource(properties("missing-keys.p12", KEYSTORE_PASSWORD, key(KEY_ALIAS, KEYSTORE_PASSWORD))))
+                    .isInstanceOf(FileNotFoundException.class);
         }
 
         @Test
         void failsForWrongKeystorePassword() {
-            configureKeystore(KEYSTORE_FILE, "wrong-password", KEY_ALIAS, KEYSTORE_PASSWORD);
-
-            assertThatThrownBy(() -> config.jwkSource()).isInstanceOf(IOException.class);
+            assertThatThrownBy(() -> config.jwkSource(properties(KEYSTORE_FILE, "wrong-password", key(KEY_ALIAS, KEYSTORE_PASSWORD))))
+                    .isInstanceOf(IOException.class);
         }
 
         @Test
         void failsForWrongKeyPassword() {
-            configureKeystore(KEYSTORE_FILE, KEYSTORE_PASSWORD, KEY_ALIAS, "wrong-password");
-
-            assertThatThrownBy(() -> config.jwkSource())
+            assertThatThrownBy(() -> config.jwkSource(properties(KEYSTORE_FILE, KEYSTORE_PASSWORD, key(KEY_ALIAS, "wrong-password"))))
                     .isInstanceOf(JOSEException.class)
                     .hasMessageContaining("bad pin");
         }
 
         @Test
-        void failsForUnknownAlias() {
-            configureKeystore(KEYSTORE_FILE, KEYSTORE_PASSWORD, "unknown-alias", KEYSTORE_PASSWORD);
+        void failsNamingTheMissingAlias() {
+            JwkProperties properties = properties(KEYSTORE_FILE, KEYSTORE_PASSWORD,
+                    key(KEY_ALIAS, KEYSTORE_PASSWORD), key("unknown-alias", KEYSTORE_PASSWORD));
 
-            // RSAKey.load() returns null for an unknown alias; the startup error does not name the alias
-            assertThatThrownBy(() -> config.jwkSource())
-                    .isInstanceOf(NullPointerException.class)
-                    .hasMessage("The JWK must not be null");
+            assertThatThrownBy(() -> config.jwkSource(properties))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("'unknown-alias'");
+        }
+
+        /**
+         * Copies the test key under extra aliases (the same key is enough to tell the entries apart by alias).
+         */
+        private Path keystoreWithAliases(Path dir, String... aliases) throws Exception {
+            KeyStore source = KeyStore.getInstance("PKCS12");
+            try (InputStream in = new ClassPathResource(KEYSTORE_FILE).getInputStream()) {
+                source.load(in, KEYSTORE_PASSWORD.toCharArray());
+            }
+            char[] password = KEYSTORE_PASSWORD.toCharArray();
+            for (String alias : aliases) {
+                if (!source.containsAlias(alias)) {
+                    source.setKeyEntry(alias, source.getKey(KEY_ALIAS, password), password, source.getCertificateChain(KEY_ALIAS));
+                }
+            }
+            Path file = dir.resolve("keys.p12");
+            try (OutputStream out = Files.newOutputStream(file)) {
+                source.store(out, password);
+            }
+            return file;
         }
     }
 
@@ -192,7 +252,7 @@ class AuthorizationServerConfigTest {
 
         @BeforeEach
         void setUp() throws Exception {
-            jwkSource = config.jwkSource();
+            jwkSource = config.jwkSource(validProperties());
             decoder = config.jwtDecoder(jwkSource);
         }
 

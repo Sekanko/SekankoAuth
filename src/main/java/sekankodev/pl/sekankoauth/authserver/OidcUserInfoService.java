@@ -3,7 +3,6 @@ package sekankodev.pl.sekankoauth.authserver;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
@@ -11,10 +10,10 @@ import org.springframework.security.oauth2.core.oidc.OidcScopes;
 import org.springframework.security.oauth2.core.oidc.OidcUserInfo;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import sekankodev.pl.sekankoauth.common.RetentionProperties;
 import sekankodev.pl.sekankoauth.user.SekankoUser;
 import sekankodev.pl.sekankoauth.user.SekankoUserRepository;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -41,8 +40,7 @@ public class OidcUserInfoService {
 
     private final SekankoUserRepository userRepo;
 
-    @Value("${sekanko.mail.verification.grace-period}")
-    private Duration verificationGracePeriod;
+    private final RetentionProperties retention;
 
     public OidcUserInfo loadUserInfo(String login, Set<String> scopes) {
         SekankoUser user = userRepo.findByLogin(login).orElseThrow(() -> {
@@ -55,7 +53,7 @@ public class OidcUserInfoService {
             throw new OAuth2AuthenticationException(
                     new OAuth2Error(OAuth2ErrorCodes.INVALID_TOKEN, "Account is disabled", null));
         }
-        if (user.isEmailVerificationOverdue(verificationGracePeriod, Instant.now())) {
+        if (user.isEmailVerificationOverdue(retention.verificationGracePeriod(), Instant.now())) {
             throw new OAuth2AuthenticationException(
                     new OAuth2Error(OAuth2ErrorCodes.INVALID_TOKEN, "E-mail address verification required", null));
         }

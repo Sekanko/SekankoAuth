@@ -2,10 +2,12 @@ package sekankodev.pl.sekankoauth.discord;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import sekankodev.pl.sekankoauth.common.util.EmailNormalizer;
 import sekankodev.pl.sekankoauth.user.SekankoUser;
 import sekankodev.pl.sekankoauth.user.SekankoUserRepository;
+import sekankodev.pl.sekankoauth.user.event.EmailChangedEvent;
 
 /**
  * Copies Discord data onto a linked account, on every Discord login and when linking.
@@ -16,13 +18,15 @@ import sekankodev.pl.sekankoauth.user.SekankoUserRepository;
  *     the user manages the address of a local account on /account;</li>
  *     <li>username: never (it is the account's public handle, unique, chosen once).</li>
  * </ul>
- * An address verified on another account is never taken over.
+ * An address verified on another account is never taken over. Replacing an address by a different one publishes
+ * an {@link EmailChangedEvent} (security event log, warning to the old address if it was verified).
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 class DiscordProfileSync {
     private final SekankoUserRepository userRepo;
+    private final ApplicationEventPublisher eventPublisher;
 
     /**
      * Must run inside the caller's transaction, on a managed {@code user}. When the e-mail changes, the address
@@ -42,11 +46,19 @@ class DiscordProfileSync {
             return;
         }
 
+        String login = user.getLogin();
+        String displayName = user.getDisplayName();
+        String oldVerifiedEmail = user.verifiedEmail();
+        boolean replaced = user.getEmail() != null && !email.equals(user.getEmail());
+
         user.setEmail(email).setEmailVerified(true);
         if (email.equals(user.getPendingEmail())) {
             user.setPendingEmail(null);
         }
         userRepo.releaseUnverifiedEmail(email, user.getId());
+        if (replaced) {
+            eventPublisher.publishEvent(new EmailChangedEvent(login, displayName, oldVerifiedEmail, email));
+        }
         log.info("E-mail of user {} updated from Discord", user.getId());
     }
 

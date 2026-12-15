@@ -23,7 +23,6 @@ import sekankodev.pl.sekankoauth.user.dto.RegisterRequest;
 import sekankodev.pl.sekankoauth.user.event.UserRegisteredEvent;
 import sekankodev.pl.sekankoauth.user.exception.UserAlreadyExistsException;
 
-import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -49,6 +48,8 @@ class UserRegistrationServiceTest {
     private PasswordEncoder passwordEncoder;
     @Mock
     private ApplicationEventPublisher eventPublisher;
+    @Mock
+    private ReservedLogins reservedLogins;
 
     @InjectMocks
     private UserRegistrationService service;
@@ -104,6 +105,16 @@ class UserRegistrationServiceTest {
             assertThat(user.isEnabled()).isTrue();
             assertThat(user.getRoles()).containsExactly(baseRole);
             assertThat(user.getDiscordId()).isNull();
+        }
+
+        @Test
+        void rejectsReservedLogin() {
+            when(reservedLogins.isReserved("sekanko-hub")).thenReturn(true);
+
+            assertThatThrownBy(() -> service.register(new RegisterRequest("sekanko-hub", "secret123", null, null, true)))
+                    .isInstanceOf(UserAlreadyExistsException.class);
+
+            verify(userRepo, never()).saveAndFlush(any());
         }
 
         @Test

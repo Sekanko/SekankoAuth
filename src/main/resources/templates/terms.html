@@ -75,7 +75,7 @@
             </li>
             <li>Osoba, która nie ukończyła 16 lat, może założyć Konto wyłącznie za zgodą przedstawiciela ustawowego.</li>
             <li>Adres e-mail podany przy rejestracji należy potwierdzić linkiem wysłanym w wiadomości e-mail. Do czasu
-                potwierdzenia, nie dłużej jednak niż przez 7 dni od założenia Konta, można korzystać z Aplikacji
+                potwierdzenia, nie dłużej jednak niż przez <span th:text="${verificationGrace}">7 dni</span> od założenia Konta, można korzystać z Aplikacji
                 Powiązanych; po tym czasie logowanie do nich jest możliwe dopiero po potwierdzeniu adresu.</li>
             <li>Przy pierwszym logowaniu do danej Aplikacji Powiązanej Użytkownik jest informowany o zakresie danych,
                 które zostaną jej przekazane, i może odmówić ich przekazania.</li>
@@ -98,8 +98,9 @@
                 </ul>
             </li>
             <li>W razie naruszenia Regulaminu Usługodawca może zablokować Konto. Przy rażącym lub powtarzającym się
-                naruszeniu Usługodawca może rozwiązać umowę i usunąć Konto. Użytkownik zostanie poinformowany o blokadzie
-                lub usunięciu Konta i jego przyczynie wiadomością e-mail, o ile Konto ma przypisany adres e-mail.</li>
+                naruszeniu Usługodawca może rozwiązać umowę i usunąć Konto. O zablokowaniu Konta Użytkownik zostanie
+                poinformowany wiadomością e-mail z podaniem przyczyny blokady, a o usunięciu Konta – wiadomością
+                e-mail; wiadomości są wysyłane na potwierdzony adres e-mail przypisany do Konta, o ile Konto go ma.</li>
         </ol>
 
         <h2>§ 6. Własność intelektualna</h2>
@@ -110,11 +111,15 @@
                 wyłącznie w celach informacyjnych i integracyjnych.</li>
         </ol>
 
-        <h2>§ 7. Usunięcie Konta</h2>
+        <h2>§ 7. Dane Użytkownika i usunięcie Konta</h2>
         <ol>
             <li>Użytkownik może w każdej chwili rozwiązać umowę, usuwając Konto na stronie Konta albo wysyłając
                 prośbę o jego usunięcie na adres
                 <a class="link" th:href="|mailto:${contactEmail}|" th:text="${contactEmail}">kontakt</a>.</li>
+            <li>Użytkownik może w każdej chwili pobrać swoje dane na stronie Konta (plik JSON), także wtedy, gdy nie
+                zaakceptował jeszcze zmienionego Regulaminu (§ 10 ust. 2).</li>
+            <li>Konto, którego adres e-mail nie został potwierdzony w terminie wskazanym w Polityce prywatności
+                (punkt 5), jest usuwane automatycznie. Nie dotyczy to Kont połączonych z Discordem.</li>
             <li>Usunięcie Konta jest nieodwracalne. Skutkuje wylogowaniem ze wszystkich urządzeń, unieważnieniem
                 dostępu przyznanego Aplikacjom Powiązanym i utratą możliwości logowania się do nich przez Serwis.</li>
         </ol>
@@ -137,9 +142,10 @@
                 pierwszeństwo mają zasady szczegółowe.</li>
             <li>Konto służy do logowania do Aplikacji Powiązanych. Dane i treści zapisane w danej aplikacji są
                 przechowywane przez tę aplikację; zakończenie jej działania (§ 2 ust. 3) może oznaczać ich usunięcie.</li>
-            <li>Za naruszenie zasad szczegółowych danej aplikacji Usługodawca może ograniczyć lub odebrać dostęp do
-                tej aplikacji bez blokowania Konta. Postanowienia § 5 ust. 3 o informowaniu Użytkownika stosuje się
-                odpowiednio.</li>
+            <li>Za naruszenie zasad szczegółowych danej aplikacji Usługodawca może odebrać Użytkownikowi dostęp do tej
+                aplikacji lub zmienić jego role (uprawnienia) bez blokowania Konta. Aplikacje, którym Użytkownik
+                udzielił dostępu, widzi on na stronie Konta. Zablokowanie całego Konta następuje z wiadomością e-mail
+                z podaniem przyczyny (§ 5 ust. 3).</li>
             <li>Dodanie nowej Aplikacji Powiązanej lub zmiana zasad szczegółowych jest zmianą Regulaminu (§ 10).</li>
         </ol>
 
@@ -169,9 +175,12 @@
         <ol>
             <li>Usługodawca może zmienić Regulamin z ważnych przyczyn, w szczególności przy dodaniu nowych Aplikacji
                 Powiązanych, zmianie funkcjonalności Serwisu lub zmianie przepisów prawa.</li>
-            <li>O zmianie Regulaminu Użytkownik zostanie poinformowany co najmniej 14 dni przed jej wejściem w życie,
-                wiadomością e-mail lub komunikatem przy logowaniu. Użytkownik, który nie akceptuje zmian, może przed
-                ich wejściem w życie usunąć Konto (§ 7).</li>
+            <li>Nowa wersja Regulaminu jest wyświetlana Użytkownikowi do akceptacji przy najbliższym logowaniu. Do czasu
+                akceptacji Użytkownik nie może korzystać ze strony Konta (poza pobraniem danych i usunięciem Konta),
+                a Aplikacje Powiązane nie otrzymują dla niego tokenów, czyli nie może się do nich logować.
+                Użytkownik, który nie akceptuje nowej wersji, może pobrać swoje dane i usunąć Konto (§ 7).</li>
+            <li>Usługodawca, o ile to możliwe, zapowiada zmiany z wyprzedzeniem, komunikatem na stronie logowania
+                lub wiadomością e-mail; nie jest to jednak warunek wejścia zmiany w życie.</li>
             <li>Aktualna wersja Regulaminu jest zawsze dostępna pod adresem sekankodev.pl/regulamin.</li>
             <li>W sprawach nieuregulowanych Regulaminem zastosowanie ma prawo polskie. Wybór prawa polskiego nie
                 pozbawia konsumenta ochrony przysługującej mu na podstawie bezwzględnie obowiązujących przepisów

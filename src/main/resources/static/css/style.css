@@ -97,7 +97,9 @@ label {
 
 input[type="text"],
 input[type="password"],
-input[type="email"] {
+input[type="email"],
+textarea,
+select {
   width: 100%;
   min-height: 2.75rem;
   padding: 0.7rem 0.9rem;
@@ -111,14 +113,17 @@ input[type="email"] {
 
 input[type="text"]::placeholder,
 input[type="password"]::placeholder,
-input[type="email"]::placeholder {
+input[type="email"]::placeholder,
+textarea::placeholder {
   color: var(--text-placeholder);
   opacity: 1;
 }
 
 input[type="text"]:focus,
 input[type="password"]:focus,
-input[type="email"]:focus {
+input[type="email"]:focus,
+textarea:focus,
+select:focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-glow);
@@ -158,6 +163,12 @@ input[type="email"]:focus {
   opacity: 0.45;
   cursor: not-allowed;
   filter: saturate(0.85);
+}
+
+.btn-link {
+  display: block;
+  text-align: center;
+  text-decoration: none;
 }
 
 .btn-discord {
@@ -564,4 +575,80 @@ input.input-error:focus {
 
 .legal-content li > ul {
   margin: 0.25rem 0;
+}
+
+.admin-reason {
+  margin-top: 0.25rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.consent-cancel {
+  margin-top: 0.75rem;
+}
+
+.connected-app + .connected-app {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.connected-app ul {
+  padding-left: 1.25rem;
+  margin-bottom: 0.5rem;
+}
+
+textarea {
+  font-family: inherit;
+  resize: vertical;
+}
+
+.session-list {
+  margin-bottom: 1rem;
+  padding-left: 1.25rem;
+  font-size: 0.875rem;
+}
+
+.session-list li + li {
+  margin-top: 0.5rem;
+}
+
+.subtitle .link + .link {
+  margin-left: 1rem;
+}
+
+.admin-inline-form {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.admin-inline-form input {
+  flex: 1;
+}
+
+.admin-role {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.admin-table td form,
+.admin-table td .btn {
+  display: inline-block;
+  margin: 0 0.25rem 0.25rem 0;
+}
+
+.secret-box {
+  display: block;
+  margin-top: 0.5rem;
+  padding: 0.5rem;
+  overflow-wrap: anywhere;
+  user-select: all;
+  background-color: var(--bg-field);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
 }

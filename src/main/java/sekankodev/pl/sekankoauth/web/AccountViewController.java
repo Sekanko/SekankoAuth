@@ -23,6 +23,7 @@ import sekankodev.pl.sekankoauth.discord.DiscordLinkRequest;
 import sekankodev.pl.sekankoauth.emailverification.EmailVerificationService;
 import sekankodev.pl.sekankoauth.emailverification.EmailVerificationService.EmailChangeResult;
 import sekankodev.pl.sekankoauth.emailverification.EmailVerificationService.ResendResult;
+import sekankodev.pl.sekankoauth.security.session.UserSessionService;
 import sekankodev.pl.sekankoauth.user.AccountDeletionService;
 import sekankodev.pl.sekankoauth.user.AccountDeletionService.DeletionResult;
 import sekankodev.pl.sekankoauth.user.PasswordChangeService;
@@ -34,10 +35,12 @@ import sekankodev.pl.sekankoauth.user.dto.ChangePasswordForm;
 
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 /**
  * Landing page for a logged-in user who did not come from a client application: e-mail verification,
- * e-mail and password change, linking Discord. Results are passed as flash attributes (Post/Redirect/Get), so refreshing
+ * e-mail and password change, linking Discord, deleting the account. Connected applications are revoked in
+ * {@link AccountAppsController}, sessions in {@link AccountSessionsController}. Results are passed as flash attributes (Post/Redirect/Get), so refreshing
  * the page does not repeat the action; a form with errors is rendered directly, with the errors next to the fields.
  */
 @Controller
@@ -65,6 +68,8 @@ public class AccountViewController {
     private final PasswordChangeService passwordChangeService;
     private final DiscordAccountService discordAccountService;
     private final AccountDeletionService accountDeletionService;
+    private final ConnectedApps connectedApps;
+    private final UserSessionService userSessionService;
 
     @Value("${sekanko.admin.role}")
     private String adminRole;
@@ -78,8 +83,8 @@ public class AccountViewController {
     }
 
     @GetMapping(ACCOUNT_URL)
-    public String account(Authentication authentication, Model model) {
-        fillModel(authentication, model);
+    public String account(Authentication authentication, Model model, Locale locale) {
+        fillModel(authentication, model, locale);
         return VIEW;
     }
 
@@ -102,6 +107,7 @@ public class AccountViewController {
             @Valid @ModelAttribute(PASSWORD_FORM) ChangePasswordForm form,
             BindingResult bindingResult,
             Model model,
+            Locale locale,
             RedirectAttributes redirectAttributes
     ) {
         if (!bindingResult.hasErrors()) {
@@ -118,7 +124,7 @@ public class AccountViewController {
             }
         }
         model.addAttribute("openSection", "password");
-        fillModel(authentication, model);
+        fillModel(authentication, model, locale);
         return VIEW;
     }
 
@@ -128,6 +134,7 @@ public class AccountViewController {
             @Valid @ModelAttribute(EMAIL_FORM) ChangeEmailForm form,
             BindingResult bindingResult,
             Model model,
+            Locale locale,
             RedirectAttributes redirectAttributes
     ) {
         if (!bindingResult.hasErrors()) {
@@ -153,7 +160,7 @@ public class AccountViewController {
             }
         }
         model.addAttribute("openSection", "email");
-        fillModel(authentication, model);
+        fillModel(authentication, model, locale);
         return VIEW;
     }
 
@@ -187,12 +194,15 @@ public class AccountViewController {
 
     /**
      * Deletes the account and logs out this session (the other sessions are expired by the deletion event).
+     * The form is also on the terms acceptance page (the account page is not available there), which a failure
+     * returns to ({@code fromTerms}).
      */
     @PostMapping(DELETE_ACCOUNT_URL)
     public String deleteAccount(
             Authentication authentication,
             @RequestParam(required = false) String currentPassword,
             @RequestParam(required = false) String confirmation,
+            @RequestParam(defaultValue = "false") boolean fromTerms,
             HttpServletRequest request,
             HttpServletResponse response,
             RedirectAttributes redirectAttributes
@@ -209,18 +219,21 @@ public class AccountViewController {
         });
         redirectAttributes.addFlashAttribute("accountSuccess", false);
         redirectAttributes.addFlashAttribute("openSection", "delete");
-        return REDIRECT_TO_ACCOUNT;
+        return fromTerms ? "redirect:" + TermsAcceptanceViewController.ACCEPT_URL : REDIRECT_TO_ACCOUNT;
     }
 
     /**
      * Forms already in the model (rendered again with errors) are kept.
      */
-    private void fillModel(Authentication authentication, Model model) {
+    private void fillModel(Authentication authentication, Model model, Locale locale) {
         AccountSummary account = userQueryService.getAccountSummary(authentication.getName());
         model.addAttribute("isAdmin", authentication.getAuthorities().stream()
                 .anyMatch(authority -> adminRole.equals(authority.getAuthority())));
         model.addAttribute("deletionPhrase", AccountDeletionService.CONFIRMATION_PHRASE);
         model.addAttribute("account", account);
+        model.addAttribute("connectedApps", connectedApps.forLogin(authentication.getName(), locale));
+        model.addAttribute("sessions", userSessionService.list(authentication.getName()));
+        model.addAttribute("timeZone", timeZone);
         model.addAttribute("displayName", account.displayName());
         model.addAttribute("unverifiedEmail", account.unverifiedEmail());
         if (account.verificationDeadline() != null) {

@@ -1,0 +1,11 @@
+target/
+.git
+.idea
+**/.omc
+**/.claude
+.openidea
+erd
+# local dev key (classpath:sekanko-keys.p12) must not get into the image; prod keys come from sekanko.jwt.* config
+**/*.p12
+**/.env*
+TODO.md

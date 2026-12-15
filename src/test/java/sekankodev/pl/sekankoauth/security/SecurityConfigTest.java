@@ -26,6 +26,7 @@ import org.springframework.security.oauth2.server.authorization.settings.Authori
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.savedrequest.RequestCache;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 
 import java.util.List;
 import java.util.function.UnaryOperator;
@@ -270,6 +271,32 @@ class SecurityConfigTest {
         @Test
         void createsNewInstance() {
             assertThat(config.defaultOAuth2UserService()).isNotNull().isNotSameAs(config.defaultOAuth2UserService());
+        }
+    }
+
+    @Nested
+    class AccountPagesRequiringTerms {
+        private final RequestMatcher matcher = SecurityConfig.accountPagesRequiringTerms();
+
+        static Stream<Arguments> requests() {
+            return Stream.of(
+                    arguments("GET", "/account", true),
+                    arguments("POST", "/account/password", true),
+                    arguments("POST", "/account/email", true),
+                    arguments("POST", "/account/discord/link", true),
+                    arguments("GET", "/account/export", false),
+                    arguments("POST", "/account/delete", false),
+                    arguments("POST", "/logout", false),
+                    arguments("GET", "/terms/accept", false),
+                    arguments("GET", "/regulamin", false),
+                    arguments("GET", "/admin/users", false)
+            );
+        }
+
+        @ParameterizedTest(name = "{0} {1} -> {2}")
+        @MethodSource("requests")
+        void matchesAccountPagesExceptExportAndDelete(String method, String path, boolean expected) {
+            assertThat(matcher.matches(new MockHttpServletRequest(method, path))).isEqualTo(expected);
         }
     }
 }

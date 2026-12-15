@@ -68,6 +68,12 @@ public class SekankoUser {
      */
     private String discordAvatarHash;
     private boolean enabled = true;
+    /**
+     * Why and when an administrator blocked the account ({@code enabled = false}); both {@code null} otherwise.
+     */
+    @Column(length = 500)
+    private String blockedReason;
+    private Instant blockedAt;
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
@@ -115,6 +121,27 @@ public class SekankoUser {
     public SekankoUser acceptTerms(String version, Instant at) {
         this.termsVersion = version;
         this.termsAcceptedAt = at;
+        return this;
+    }
+
+    /**
+     * The address to send notifications to: only a verified one is known to belong to the account owner.
+     */
+    public String verifiedEmail() {
+        return emailVerified ? email : null;
+    }
+
+    public SekankoUser block(String reason, Instant at) {
+        this.enabled = false;
+        this.blockedReason = reason;
+        this.blockedAt = at;
+        return this;
+    }
+
+    public SekankoUser unblock() {
+        this.enabled = true;
+        this.blockedReason = null;
+        this.blockedAt = null;
         return this;
     }
 

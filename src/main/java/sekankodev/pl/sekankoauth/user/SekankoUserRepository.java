@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -24,6 +25,11 @@ public interface SekankoUserRepository extends JpaRepository<SekankoUser, UUID> 
     Optional<SekankoUser> findByLogin(@Param("login") String login);
 
     boolean existsByUsername(String username);
+
+    /**
+     * Whether any account has the role (for the one-shot admin bootstrap).
+     */
+    boolean existsByRoles_Name(String roleName);
 
     /**
      * Only a verified address belongs to an account; unverified ones may repeat.
@@ -98,4 +104,16 @@ public interface SekankoUserRepository extends JpaRepository<SekankoUser, UUID> 
               AND ((u.email = :email AND u.emailVerified = false) OR u.pendingEmail = :email)
             """)
     int releaseUnverifiedEmail(@Param("email") String email, @Param("ownerId") UUID ownerId);
+
+    /**
+     * Accounts that cannot log in without a confirmed address: e-mail set but never confirmed, not linked to Discord
+     * (a Discord login needs no address), with a local password (an account without one is a Discord account), created
+     * before {@code createdBefore}. There is no last-login column, so the age is that of the account.
+     */
+    @Query("""
+            SELECT u FROM SekankoUser u
+            WHERE u.email IS NOT NULL AND u.emailVerified = false AND u.discordId IS NULL AND u.password IS NOT NULL
+              AND u.createdAt < :createdBefore
+            """)
+    List<SekankoUser> findUnverifiedCreatedBefore(@Param("createdBefore") Instant createdBefore);
 }

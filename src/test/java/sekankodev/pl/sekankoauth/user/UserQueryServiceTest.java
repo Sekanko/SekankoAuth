@@ -1,15 +1,20 @@
 package sekankodev.pl.sekankoauth.user;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+import sekankodev.pl.sekankoauth.common.RetentionProperties;
 import sekankodev.pl.sekankoauth.role.Role;
 import sekankodev.pl.sekankoauth.user.dto.AccountSummary;
 import sekankodev.pl.sekankoauth.user.dto.UserTokenClaims;
 
+import java.time.Duration;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -23,6 +28,9 @@ class UserQueryServiceTest {
 
     @Mock
     private SekankoUserRepository userRepo;
+
+    @Spy
+    private RetentionProperties retention = RetentionProperties.of(Duration.ofDays(7), Duration.ofDays(30), Duration.ofDays(365));
 
     @InjectMocks
     private UserQueryService service;
@@ -140,6 +148,42 @@ class UserQueryServiceTest {
 
             assertThat(service.getAccountSummary(null))
                     .isEqualTo(AccountSummary.unknown(null));
+        }
+    }
+
+    @Nested
+    class IsTermsAcceptanceRequired {
+        @BeforeEach
+        void setUp() {
+            ReflectionTestUtils.setField(service, "termsVersion", "2026-12-15");
+        }
+
+        @Test
+        void isFalseWhenCurrentVersionWasAccepted() {
+            when(userRepo.findByLogin("johnny")).thenReturn(Optional.of(user().setTermsVersion("2026-12-15")));
+
+            assertThat(service.isTermsAcceptanceRequired("johnny")).isFalse();
+        }
+
+        @Test
+        void isTrueForOlderVersion() {
+            when(userRepo.findByLogin("johnny")).thenReturn(Optional.of(user().setTermsVersion("2025-01-01")));
+
+            assertThat(service.isTermsAcceptanceRequired("johnny")).isTrue();
+        }
+
+        @Test
+        void isTrueWhenNothingWasAccepted() {
+            when(userRepo.findByLogin("johnny")).thenReturn(Optional.of(user()));
+
+            assertThat(service.isTermsAcceptanceRequired("johnny")).isTrue();
+        }
+
+        @Test
+        void isFalseForUnknownLogin() {
+            when(userRepo.findByLogin("ghost")).thenReturn(Optional.empty());
+
+            assertThat(service.isTermsAcceptanceRequired("ghost")).isFalse();
         }
     }
 }

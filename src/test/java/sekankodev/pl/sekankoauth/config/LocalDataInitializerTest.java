@@ -16,6 +16,7 @@ import org.springframework.security.oauth2.core.oidc.OidcScopes;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
 import sekankodev.pl.sekankoauth.authserver.TokenProperties;
+import sekankodev.pl.sekankoauth.authserver.client.SekankoClientSettings;
 import sekankodev.pl.sekankoauth.user.SekankoUserRepository;
 import sekankodev.pl.sekankoauth.user.UserRegistrationService;
 import sekankodev.pl.sekankoauth.user.dto.RegisterRequest;
@@ -79,6 +80,7 @@ class LocalDataInitializerTest {
     private void stubClientUpToDate() {
         RegisteredClient upToDate = hubClient(OidcScopes.OPENID, OidcScopes.PROFILE, OidcScopes.EMAIL)
                 .postLogoutRedirectUri("http://127.0.0.1:3000/")
+                .clientSettings(SekankoClientSettings.newClient().requireAuthorizationConsent(false).build())
                 .tokenSettings(tokenProperties.toTokenSettings())
                 .build();
         when(registeredClientRepository.findByClientId(HUB)).thenReturn(upToDate);
@@ -96,7 +98,7 @@ class LocalDataInitializerTest {
 
         initializer.run();
 
-        verify(registrationService).register(new RegisterRequest("sekanko", "1234", "sekanko", "kontakt@sekanko.pl", true));
+        verify(registrationService).register(new RegisterRequest("sekanko", "1234", "sekanko", "kontakt@sekankodev.pl", true));
     }
 
     @Test
@@ -149,7 +151,9 @@ class LocalDataInitializerTest {
                 .containsExactlyInAnyOrder(AuthorizationGrantType.AUTHORIZATION_CODE, AuthorizationGrantType.REFRESH_TOKEN);
         assertThat(client.getRedirectUris()).containsExactly("http://127.0.0.1:3000/login/oauth2/code/sekanko-hub");
         assertThat(client.getScopes()).containsExactlyInAnyOrder(OidcScopes.OPENID, OidcScopes.PROFILE, OidcScopes.EMAIL);
-        assertThat(client.getClientSettings().isRequireAuthorizationConsent()).isTrue();
+        // first-party client: no consent page, but PKCE like everywhere
+        assertThat(client.getClientSettings().isRequireAuthorizationConsent()).isFalse();
+        assertThat(client.getClientSettings().isRequireProofKey()).isTrue();
     }
 
     @Test
@@ -167,6 +171,7 @@ class LocalDataInitializerTest {
         assertThat(updated.getId()).isEqualTo("existing-id");
         assertThat(updated.getClientSecret()).isEqualTo("{bcrypt}existing");
         assertThat(updated.getRedirectUris()).isEqualTo(older.getRedirectUris());
+        assertThat(updated.getClientSettings().isRequireProofKey()).isTrue();
         verify(passwordEncoder, never()).encode(anyString());
     }
 

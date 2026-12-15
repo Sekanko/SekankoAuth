@@ -31,6 +31,7 @@ public class UserRegistrationService {
     private final RoleService roleService;
     private final PasswordEncoder passwordEncoder;
     private final ApplicationEventPublisher eventPublisher;
+    private final ReservedLogins reservedLogins;
 
     @Value("${sekanko.terms.version}")
     private String termsVersion;
@@ -43,7 +44,8 @@ public class UserRegistrationService {
      * else does not lock the real owner out.
      *
      * @throws UserAlreadyExistsException when the login (case-insensitive), username or verified e-mail is taken,
-     *                                    or the login uses the prefix reserved for Discord accounts
+     *                                    the login uses the prefix reserved for Discord accounts,
+     *                                    or it is reserved ({@link ReservedLogins}, e.g. a client id)
      */
     @Transactional
     public void register(RegisterRequest request) {
@@ -52,6 +54,7 @@ public class UserRegistrationService {
         String email = EmailNormalizer.normalize(request.email());
 
         if (Strings.CI.startsWith(login, SekankoUser.DISCORD_LOGIN_PREFIX)
+                || reservedLogins.isReserved(login)
                 || userRepo.existsByLoginOrUsernameOrEmail(login, username, email)) {
             throw new UserAlreadyExistsException();
         }

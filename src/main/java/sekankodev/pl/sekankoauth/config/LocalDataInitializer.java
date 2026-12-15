@@ -4,15 +4,16 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.core.oidc.OidcScopes;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
-import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
 import org.springframework.stereotype.Component;
 import sekankodev.pl.sekankoauth.authserver.TokenProperties;
+import sekankodev.pl.sekankoauth.authserver.client.SekankoClientSettings;
 import sekankodev.pl.sekankoauth.user.SekankoUserRepository;
 import sekankodev.pl.sekankoauth.user.UserRegistrationService;
 import sekankodev.pl.sekankoauth.user.dto.RegisterRequest;
@@ -21,11 +22,16 @@ import sekankodev.pl.sekankoauth.user.exception.UserAlreadyExistsException;
 import java.util.UUID;
 
 /**
- * Seeds a test account and the sekanko-hub OAuth2 client for local development.
+ * Seeds a test account and the sekanko-hub OAuth2 client for local development. sekanko-hub is a confidential
+ * first-party client: PKCE is required like for every client, but the consent page is skipped (the user does not
+ * need to approve our own application). Settings added later (scopes, client settings, token
+ * settings) are applied to an existing client too.
  */
 @Slf4j
 @Component
 @Profile(Profiles.LOCAL)
+// before AdminBootstrap (unordered), which needs the test account
+@Order(0)
 @RequiredArgsConstructor
 public class LocalDataInitializer implements CommandLineRunner {
     private static final String TEST_LOGIN = "sekanko";
@@ -53,7 +59,7 @@ public class LocalDataInitializer implements CommandLineRunner {
             return;
         }
         try {
-            registrationService.register(new RegisterRequest(TEST_LOGIN, TEST_PASSWORD, TEST_LOGIN, "kontakt@sekanko.pl", true));
+            registrationService.register(new RegisterRequest(TEST_LOGIN, TEST_PASSWORD, TEST_LOGIN, "kontakt@sekankodev.pl", true));
             log.info("Test account created: {} / {}", TEST_LOGIN, TEST_PASSWORD);
         } catch (UserAlreadyExistsException e) {
             log.warn("Test account not created: {}", e.getMessage());
@@ -70,7 +76,7 @@ public class LocalDataInitializer implements CommandLineRunner {
         RegisteredClient updated = withCurrentSettings(RegisteredClient.from(existing)).build();
         if (!updated.equals(existing)) {
             registeredClientRepository.save(updated);
-            log.info("OAuth2 client {} updated: scopes, post-logout redirect URI and token settings", HUB_CLIENT_ID);
+            log.info("OAuth2 client {} updated: scopes, post-logout redirect URI, client and token settings", HUB_CLIENT_ID);
         }
     }
 
@@ -84,6 +90,7 @@ public class LocalDataInitializer implements CommandLineRunner {
                 .scope(OidcScopes.PROFILE)
                 .scope(OidcScopes.EMAIL)
                 .postLogoutRedirectUri(HUB_URL + "/")
+                .clientSettings(SekankoClientSettings.newClient().requireAuthorizationConsent(false).build())
                 .tokenSettings(tokenProperties.toTokenSettings());
     }
 
@@ -94,8 +101,7 @@ public class LocalDataInitializer implements CommandLineRunner {
                 .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
                 .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
-                .redirectUri(HUB_URL + "/login/oauth2/code/" + HUB_CLIENT_ID)
-                .clientSettings(ClientSettings.builder().requireAuthorizationConsent(true).build()))
+                .redirectUri(HUB_URL + "/login/oauth2/code/" + HUB_CLIENT_ID))
                 .build();
     }
 }

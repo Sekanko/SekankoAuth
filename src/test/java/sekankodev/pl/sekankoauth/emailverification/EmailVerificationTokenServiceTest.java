@@ -10,6 +10,7 @@ import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 import sekankodev.pl.sekankoauth.common.util.SecureTokens;
 import sekankodev.pl.sekankoauth.emailverification.EmailVerificationTokenService.IssueResult;
@@ -18,6 +19,8 @@ import sekankodev.pl.sekankoauth.emailverification.EmailVerificationTokenService
 import sekankodev.pl.sekankoauth.emailverification.EmailVerificationTokenService.VerifyStatus;
 import sekankodev.pl.sekankoauth.user.SekankoUser;
 import sekankodev.pl.sekankoauth.user.SekankoUserRepository;
+import sekankodev.pl.sekankoauth.user.event.EmailChangeRequestedEvent;
+import sekankodev.pl.sekankoauth.user.event.EmailChangedEvent;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -44,6 +47,8 @@ class EmailVerificationTokenServiceTest {
     private EmailVerificationTokenRepository tokenRepo;
     @Mock
     private SekankoUserRepository userRepo;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private EmailVerificationTokenService service;
@@ -218,6 +223,35 @@ class EmailVerificationTokenServiceTest {
     }
 
     @Nested
+    class IssueForEmailChange {
+
+        @Test
+        void storesPendingEmailAndPublishesRequestEvent() {
+            SekankoUser user = unverifiedUser().setEmailVerified(true);
+            when(userRepo.findByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
+            when(tokenRepo.findFirstByUser_IdOrderByCreatedAtDesc(USER_ID)).thenReturn(Optional.empty());
+            when(tokenRepo.save(any(EmailVerificationToken.class))).thenAnswer(i -> i.getArgument(0));
+
+            IssueResult result = service.issueForEmailChange(USER_ID, " New@Example.com ");
+
+            assertThat(result.status()).isEqualTo(IssueStatus.ISSUED);
+            assertThat(user.getPendingEmail()).isEqualTo("new@example.com");
+            verify(eventPublisher).publishEvent(new EmailChangeRequestedEvent("johnny", "new@example.com"));
+        }
+
+        @Test
+        void publishesNothingWhenAddressIsInUse() {
+            when(userRepo.findByIdForUpdate(USER_ID)).thenReturn(Optional.of(unverifiedUser()));
+            when(userRepo.existsByEmailAndEmailVerifiedTrue("new@example.com")).thenReturn(true);
+
+            assertThat(service.issueForEmailChange(USER_ID, "new@example.com").status())
+                    .isEqualTo(IssueStatus.EMAIL_IN_USE);
+
+            verifyNoInteractions(eventPublisher);
+        }
+    }
+
+    @Nested
     class Revoke {
 
         @Test
@@ -257,6 +291,38 @@ class EmailVerificationTokenServiceTest {
             assertThat(user.isEmailVerified()).isTrue();
             verify(tokenRepo).deleteAllByUserId(USER_ID);
             verify(tokenRepo, never()).delete(any());
+        }
+
+        @Test
+        void publishesEmailChangedEventWithVerifiedOldAddress() {
+            SekankoUser user = unverifiedUser().setEmailVerified(true).setPendingEmail("new@example.com");
+            stubLookup(token(user, "new@example.com", Instant.now().plus(Duration.ofHours(1))));
+
+            assertThat(service.verify(RAW_TOKEN)).isEqualTo(VerifyStatus.VERIFIED);
+
+            assertThat(user.getEmail()).isEqualTo("new@example.com");
+            verify(eventPublisher).publishEvent(
+                    new EmailChangedEvent("johnny", "johnny_b", "john@example.com", "new@example.com"));
+        }
+
+        @Test
+        void unverifiedOldAddressIsNotReportedInEmailChangedEvent() {
+            SekankoUser user = unverifiedUser().setPendingEmail("new@example.com");
+            stubLookup(token(user, "new@example.com", Instant.now().plus(Duration.ofHours(1))));
+
+            service.verify(RAW_TOKEN);
+
+            verify(eventPublisher).publishEvent(new EmailChangedEvent("johnny", "johnny_b", null, "new@example.com"));
+        }
+
+        @Test
+        void confirmingCurrentAddressPublishesNoEvent() {
+            SekankoUser user = unverifiedUser();
+            stubLookup(token(user, "john@example.com", Instant.now().plus(Duration.ofHours(1))));
+
+            service.verify(RAW_TOKEN);
+
+            verifyNoInteractions(eventPublisher);
         }
 
         @Test

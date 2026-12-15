@@ -47,21 +47,33 @@ public class PasswordResetService {
      */
     @Async
     public void requestReset(String email) {
+        sendReset(email);
+    }
+
+    /**
+     * Synchronous version for callers that report the outcome (an administrator forcing a reset), who already know
+     * the account exists.
+     *
+     * @return whether a reset e-mail was sent
+     */
+    public boolean sendReset(String email) {
         String normalized = EmailNormalizer.normalize(email);
         if (normalized == null) {
-            return;
+            return false;
         }
         IssuedResetToken token = tokenService.issue(normalized).orElse(null);
         if (token == null) {
             log.info("Password reset requested for an address without a matching account (or too soon)");
-            return;
+            return false;
         }
         try {
             mailService.sendText(token.email(), SUBJECT, resetText(token));
             log.info("Password reset e-mail sent to user {}", token.userId());
+            return true;
         } catch (MailException e) {
             tokenService.revoke(token.tokenId());
             log.warn("Could not send password reset e-mail to user {}: {}", token.userId(), e.getMessage());
+            return false;
         }
     }
 

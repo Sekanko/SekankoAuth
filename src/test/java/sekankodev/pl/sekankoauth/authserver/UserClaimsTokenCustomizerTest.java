@@ -1,10 +1,10 @@
 package sekankodev.pl.sekankoauth.authserver;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.TestingAuthenticationToken;
@@ -22,7 +22,9 @@ import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
+import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
 import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext;
+import sekankodev.pl.sekankoauth.authserver.client.SekankoClientSettings;
 import sekankodev.pl.sekankoauth.user.UserQueryService;
 import sekankodev.pl.sekankoauth.user.dto.UserTokenClaims;
 
@@ -50,11 +52,18 @@ class UserClaimsTokenCustomizerTest {
             .redirectUri("http://127.0.0.1:3000/callback")
             .build();
 
+    private static final JwkProperties SIGNING_KEYS =
+            new JwkProperties(null, "store", List.of(new JwkProperties.Key("key-2", "p"), new JwkProperties.Key("key-1", "p")));
+
     @Mock
     private UserQueryService userQueryService;
 
-    @InjectMocks
     private UserClaimsTokenCustomizer customizer;
+
+    @BeforeEach
+    void setUp() {
+        customizer = new UserClaimsTokenCustomizer(userQueryService, SIGNING_KEYS);
+    }
 
     private static Authentication userPrincipal(String login) {
         User user = new User(login, "", List.of());
@@ -71,6 +80,7 @@ class UserClaimsTokenCustomizerTest {
         return JwtEncodingContext.with(JwsHeader.with(SignatureAlgorithm.RS256), claims)
                 .registeredClient(CLIENT)
                 .principal(principal)
+                .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
                 .tokenType(tokenType)
                 .build();
     }
@@ -134,38 +144,46 @@ class UserClaimsTokenCustomizerTest {
     }
 
     @Test
-    void leavesClaimsUntouchedForUnsupportedPrincipal() {
+    void refusesTokenWhenLoginCannotBeResolvedFromPrincipal() {
         // e.g. a Discord OAuth2User that was not swapped by DiscordLoginSuccessHandler
         DefaultOAuth2User oauthUser = new DefaultOAuth2User(List.of(), Map.of("id", "123456"), "id");
         Authentication oauthPrincipal = new TestingAuthenticationToken(oauthUser, null);
 
-        Map<String, Object> claims = claimsAfter(customizer, context(OAuth2TokenType.ACCESS_TOKEN, oauthPrincipal));
-
-        assertThat(claims).containsEntry("sub", "123456").doesNotContainKeys("login", "roles");
+        assertThatThrownBy(() -> customizer.customize(context(OAuth2TokenType.ACCESS_TOKEN, oauthPrincipal)))
+                .isInstanceOfSatisfying(OAuth2AuthenticationException.class,
+                        ex -> assertThat(ex.getError().getErrorCode()).isEqualTo(OAuth2ErrorCodes.INVALID_GRANT));
         verifyNoInteractions(userQueryService);
     }
 
     @Test
-    void leavesClaimsUntouchedForNullPrincipal() {
+    void refusesTokenForNullPrincipal() {
         Authentication nullPrincipal = new TestingAuthenticationToken(null, null);
         JwtEncodingContext context = JwtEncodingContext
                 .with(JwsHeader.with(SignatureAlgorithm.RS256), JwtClaimsSet.builder().subject("anonymous"))
                 .registeredClient(CLIENT)
                 .principal(nullPrincipal)
+                .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
                 .tokenType(OAuth2TokenType.ACCESS_TOKEN)
                 .build();
 
-        assertThat(claimsAfter(customizer, context)).containsOnlyKeys("sub").containsEntry("sub", "anonymous");
+        assertThatThrownBy(() -> customizer.customize(context))
+                .isInstanceOfSatisfying(OAuth2AuthenticationException.class,
+                        ex -> assertThat(ex.getError().getErrorCode()).isEqualTo(OAuth2ErrorCodes.INVALID_GRANT));
         verifyNoInteractions(userQueryService);
     }
 
-    @Test
-    void issuesTokenWithoutCustomClaimsForDeletedUser() {
+    @ParameterizedTest
+    @MethodSource("customizedTokenTypes")
+    void refusesTokenForDeletedUser(OAuth2TokenType tokenType) {
         when(userQueryService.findTokenClaims("ghost")).thenReturn(Optional.empty());
+        JwtEncodingContext context = context(tokenType, userPrincipal("ghost"));
 
-        Map<String, Object> claims = claimsAfter(customizer, context(OAuth2TokenType.ACCESS_TOKEN, userPrincipal("ghost")));
-
-        assertThat(claims).containsEntry("sub", "ghost").doesNotContainKeys("login", "roles");
+        assertThatThrownBy(() -> customizer.customize(context))
+                .isInstanceOfSatisfying(OAuth2AuthenticationException.class, ex -> {
+                    assertThat(ex.getError().getErrorCode()).isEqualTo(OAuth2ErrorCodes.INVALID_GRANT);
+                    assertThat(ex.getError().getDescription()).isEqualTo("User not found");
+                });
+        assertThat(context.getClaims().build().getClaims()).doesNotContainKeys("login", "roles");
     }
 
     /**
@@ -194,10 +212,124 @@ class UserClaimsTokenCustomizerTest {
     }
 
     @Test
+    void refreshTokenGrantIsCustomized() {
+        stubUser("johnny");
+        JwtEncodingContext context = JwtEncodingContext
+                .with(JwsHeader.with(SignatureAlgorithm.RS256), JwtClaimsSet.builder().subject("johnny"))
+                .registeredClient(CLIENT)
+                .principal(userPrincipal("johnny"))
+                .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
+                .tokenType(OAuth2TokenType.ACCESS_TOKEN)
+                .build();
+
+        assertThat(claimsAfter(customizer, context)).containsEntry("sub", USER_ID.toString());
+    }
+
+    /**
+     * The principal of client_credentials is the client, so a user whose login equals the client_id
+     * must not lend its id and roles to the token.
+     */
+    @Test
+    void clientCredentialsGrantIsNotCustomized() {
+        JwtEncodingContext context = JwtEncodingContext
+                .with(JwsHeader.with(SignatureAlgorithm.RS256), JwtClaimsSet.builder().subject("sekanko-hub"))
+                .registeredClient(CLIENT)
+                .principal(userPrincipal("sekanko-hub"))
+                .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
+                .tokenType(OAuth2TokenType.ACCESS_TOKEN)
+                .build();
+
+        assertThat(claimsAfter(customizer, context)).containsEntry("sub", "sekanko-hub").doesNotContainKeys("login", "roles");
+        verifyNoInteractions(userQueryService);
+    }
+
+    @Test
     void customTokenTypeIsNotCustomized() {
         Map<String, Object> claims = claimsAfter(customizer, context(new OAuth2TokenType("custom"), userPrincipal("johnny")));
 
         assertThat(claims).doesNotContainKeys("login", "roles");
         verifyNoInteractions(userQueryService);
+    }
+
+    private static RegisteredClient clientWith(ClientSettings settings) {
+        return RegisteredClient.from(CLIENT).clientSettings(settings).build();
+    }
+
+    private static JwtEncodingContext contextFor(RegisteredClient client, AuthorizationGrantType grant, Set<String> scopes) {
+        return JwtEncodingContext
+                .with(JwsHeader.with(SignatureAlgorithm.RS256), JwtClaimsSet.builder().subject("johnny"))
+                .registeredClient(client)
+                .principal(userPrincipal("johnny"))
+                .authorizationGrantType(grant)
+                .authorizedScopes(scopes)
+                .tokenType(OAuth2TokenType.ACCESS_TOKEN)
+                .build();
+    }
+
+    @Test
+    void everyTokenIsSignedWithTheFirstConfiguredKey() {
+        JwtEncodingContext userToken = context(OAuth2TokenType.REFRESH_TOKEN, userPrincipal("johnny"));
+        JwtEncodingContext clientToken = contextFor(CLIENT, AuthorizationGrantType.CLIENT_CREDENTIALS, Set.of());
+
+        customizer.customize(userToken);
+        customizer.customize(clientToken);
+
+        assertThat(userToken.getJwsHeader().build().getKeyId()).isEqualTo("key-2");
+        assertThat(clientToken.getJwsHeader().build().getKeyId()).isEqualTo("key-2");
+    }
+
+    @Test
+    void accessTokenAudienceIsClientAndResourcesOfCustomScopes() {
+        stubUser("johnny");
+        JwtEncodingContext context = contextFor(CLIENT, AuthorizationGrantType.AUTHORIZATION_CODE,
+                Set.of("openid", "hub.read"));
+
+        assertThat(claimsAfter(customizer, context).get("aud")).asInstanceOf(collection(String.class))
+                .containsExactly("sekanko-hub", "hub");
+    }
+
+    @ParameterizedTest
+    @MethodSource("userGrants")
+    void refusesTokenForDisabledClient(AuthorizationGrantType grant) {
+        RegisteredClient disabled = clientWith(SekankoClientSettings.newClient().setting(SekankoClientSettings.DISABLED, true).build());
+        JwtEncodingContext context = contextFor(disabled, grant, Set.of("openid"));
+
+        assertThatThrownBy(() -> customizer.customize(context))
+                .isInstanceOfSatisfying(OAuth2AuthenticationException.class,
+                        ex -> assertThat(ex.getError().getErrorCode()).isEqualTo(OAuth2ErrorCodes.UNAUTHORIZED_CLIENT));
+        verifyNoInteractions(userQueryService);
+    }
+
+    private static Stream<AuthorizationGrantType> grantsOfAUser() {
+        return Stream.of(AuthorizationGrantType.AUTHORIZATION_CODE, AuthorizationGrantType.REFRESH_TOKEN);
+    }
+
+    private static Stream<AuthorizationGrantType> userGrants() {
+        return Stream.concat(grantsOfAUser(), Stream.of(AuthorizationGrantType.CLIENT_CREDENTIALS));
+    }
+
+    @ParameterizedTest
+    @MethodSource("grantsOfAUser")
+    void refusesTokenForUserWithoutRequiredRoleOnRefreshToo(AuthorizationGrantType grant) {
+        stubUser("johnny");
+        RegisteredClient restricted = clientWith(SekankoClientSettings.newClient()
+                .setting(SekankoClientSettings.REQUIRED_ROLE, "ROLE_BETA").build());
+        JwtEncodingContext context = contextFor(restricted, grant, Set.of("openid"));
+
+        assertThatThrownBy(() -> customizer.customize(context))
+                .isInstanceOfSatisfying(OAuth2AuthenticationException.class,
+                        ex -> assertThat(ex.getError().getErrorCode()).isEqualTo(OAuth2ErrorCodes.INVALID_GRANT));
+    }
+
+    @Test
+    void issuesTokenForUserWithRequiredRole() {
+        stubUser("johnny");
+        RegisteredClient restricted = clientWith(SekankoClientSettings.newClient()
+                .setting(SekankoClientSettings.REQUIRED_ROLE, "ROLE_ADMIN").build());
+
+        Map<String, Object> claims = claimsAfter(customizer,
+                contextFor(restricted, AuthorizationGrantType.AUTHORIZATION_CODE, Set.of("openid")));
+
+        assertThat(claims).containsEntry("sub", USER_ID.toString());
     }
 }

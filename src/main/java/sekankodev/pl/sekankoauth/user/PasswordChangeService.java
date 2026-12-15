@@ -6,10 +6,13 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import sekankodev.pl.sekankoauth.common.util.SecureTokens;
 import sekankodev.pl.sekankoauth.user.event.CredentialsChangedEvent;
+import sekankodev.pl.sekankoauth.user.event.PasswordInvalidatedEvent;
 
 /**
- * Password change from the account page (the reset by e-mail is in the passwordreset package).
+ * Password change from the account page (the reset by e-mail is in the passwordreset package) and the invalidation
+ * of a password by an administrator.
  */
 @Slf4j
 @Service
@@ -36,8 +39,23 @@ public class PasswordChangeService {
             return PasswordChangeResult.WRONG_PASSWORD;
         }
         user.setPassword(passwordEncoder.encode(newPassword));
-        eventPublisher.publishEvent(new CredentialsChangedEvent(user.getLogin()));
+        eventPublisher.publishEvent(new CredentialsChangedEvent(user.getLogin(), user.verifiedEmail(), user.getDisplayName(), false));
         log.info("Password changed for user {}", user.getId());
         return PasswordChangeResult.CHANGED;
+    }
+
+    /**
+     * Replaces the password with the hash of a fresh random secret nobody knows: a compromised password stops
+     * working, and the user can get back in only through a reset link. Sessions are not touched here.
+     */
+    @Transactional
+    public void invalidatePassword(String login, String actor) {
+        SekankoUser user = userRepo.findByLogin(login).orElse(null);
+        if (user == null || !user.hasLocalPassword()) {
+            return;
+        }
+        user.setPassword(passwordEncoder.encode(SecureTokens.newToken()));
+        eventPublisher.publishEvent(new PasswordInvalidatedEvent(user.getLogin(), actor));
+        log.info("Password of user {} invalidated by an administrator", user.getId());
     }
 }

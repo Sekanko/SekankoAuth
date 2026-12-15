@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|SekankoAuth - #{admin.user.title}|">SekankoAuth - Konto użytkownika</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <div class="auth-card wide-card">
+        <div class="header">
+            <h1 th:text="${user.login}">marian2000</h1>
+            <p class="subtitle"><a th:href="@{/admin/users}" class="link" th:text="#{admin.user.backToList}">Wróć do listy</a></p>
+        </div>
+
+        <div role="status" th:if="${adminMessage}"
+             th:class="${adminSuccess} ? 'success-msg' : 'error-msg'"
+             th:text="#{${adminMessage}}">Zmieniono.</div>
+
+        <section class="account-section">
+            <h2 class="section-title" th:text="#{admin.user.data}">Dane konta</h2>
+            <table class="admin-table">
+                <tbody>
+                <tr><th th:text="#{admin.users.login}">Login</th><td th:text="${user.login}">marian2000</td></tr>
+                <tr><th th:text="#{admin.user.username}">Nazwa</th><td th:text="${user.username}">Marian</td></tr>
+                <tr>
+                    <th th:text="#{admin.users.email}">E-mail</th>
+                    <td>
+                        <span th:text="${user.email} ?: '-'">marian@poczta.pl</span>
+                        <span class="admin-tag" th:if="${user.email != null and !user.emailVerified}" th:text="#{admin.users.unverified}">niepotwierdzony</span>
+                    </td>
+                </tr>
+                <tr><th>Discord</th><td th:text="${user.discordLinked} ? #{admin.user.yes} : #{admin.user.no}">nie</td></tr>
+                <tr><th th:text="#{admin.users.created}">Utworzone</th><td th:text="${#temporals.format(user.createdAt.atZone(timeZone), 'dd.MM.yyyy HH:mm')}">14.12.2026</td></tr>
+                <tr>
+                    <th th:text="#{admin.users.status}">Status</th>
+                    <td>
+                        <span th:text="${user.enabled} ? #{admin.users.active} : #{admin.users.blockedStatus}">aktywne</span>
+                        <div class="admin-reason" th:unless="${user.enabled or user.blockedReason == null}"
+                             th:text="#{admin.users.reason(${user.blockedReason})}">Powód: spam</div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+            <form class="admin-inline-form" th:if="${user.enabled and !user.admin}" th:action="@{/admin/users/{id}/block(id=${user.id})}" method="post">
+                <input type="hidden" name="returnTo" value="detail">
+                <input type="text" name="reason" maxlength="500" required
+                       th:placeholder="#{admin.users.reasonPlaceholder}" th:aria-label="#{admin.users.reasonLabel}">
+                <button type="submit" class="btn btn-secondary btn-small" th:text="#{admin.users.block}">Zablokuj</button>
+            </form>
+            <form class="admin-inline-form" th:unless="${user.enabled}" th:action="@{/admin/users/{id}/unblock(id=${user.id})}" method="post">
+                <input type="hidden" name="returnTo" value="detail">
+                <button type="submit" class="btn btn-secondary btn-small" th:text="#{admin.users.unblock}">Odblokuj</button>
+            </form>
+        </section>
+
+        <section class="account-section">
+            <h2 class="section-title" th:text="#{admin.roles.title}">Role</h2>
+            <p class="section-info" th:text="#{admin.roles.info}">Zmiana roli działa na nowych tokenach.</p>
+            <div class="admin-role" th:each="role : ${roles}">
+                <span th:text="${role.name}">ROLE_USER</span>
+                <span class="admin-tag" th:if="${role.granted}" th:text="#{admin.roles.granted.tag}">nadana</span>
+                <form th:unless="${role.granted}" th:action="@{/admin/users/{id}/roles/grant(id=${user.id})}" method="post">
+                    <input type="hidden" name="role" th:value="${role.name}">
+                    <button type="submit" class="btn btn-secondary btn-small" th:text="#{admin.roles.grant}">Nadaj</button>
+                </form>
+                <form th:if="${role.revocable}" th:action="@{/admin/users/{id}/roles/revoke(id=${user.id})}" method="post">
+                    <input type="hidden" name="role" th:value="${role.name}">
+                    <button type="submit" class="btn btn-secondary btn-small" th:text="#{admin.roles.revoke}">Odbierz</button>
+                </form>
+            </div>
+        </section>
+
+        <section class="account-section">
+            <h2 class="section-title" th:text="#{admin.user.sessions}">Sesje</h2>
+            <p class="section-info" th:if="${#lists.isEmpty(sessions)}" th:text="#{admin.user.noSessions}">Brak aktywnych sesji.</p>
+            <th:block th:replace="~{fragments :: sessionList(${sessions})}"></th:block>
+            <div class="account-actions">
+                <form th:action="@{/admin/users/{id}/sessions/logout-everywhere(id=${user.id})}" method="post">
+                    <button type="submit" class="btn btn-secondary" th:text="#{admin.user.logoutEverywhere}">Wyloguj wszędzie</button>
+                </form>
+                <form th:action="@{/admin/users/{id}/force-password-reset(id=${user.id})}" method="post">
+                    <button type="submit" class="btn btn-secondary" th:text="#{admin.user.forceReset}">Wymuś reset hasła</button>
+                </form>
+            </div>
+            <p class="section-info" th:text="#{admin.user.forceResetInfo}">Wylogowuje i wysyła link.</p>
+        </section>
+
+        <section class="account-section">
+            <h2 class="section-title" th:text="#{account.apps.title}">Połączone aplikacje</h2>
+            <p class="section-info" th:if="${#lists.isEmpty(apps)}" th:text="#{admin.user.noApps}">Brak aplikacji.</p>
+            <th:block th:replace="~{fragments :: appList(${apps}, ${'/admin/users/' + user.id + '/apps'})}"></th:block>
+        </section>
+
+        <section class="account-section">
+            <h2 class="section-title" th:text="#{admin.user.events}">Ostatnie zdarzenia bezpieczeństwa</h2>
+            <p class="section-info" th:if="${#lists.isEmpty(events)}" th:text="#{admin.user.noEvents}">Brak zdarzeń.</p>
+            <table class="admin-table" th:unless="${#lists.isEmpty(events)}">
+                <thead>
+                <tr>
+                    <th th:text="#{admin.user.eventTime}">Czas</th>
+                    <th th:text="#{admin.user.eventType}">Zdarzenie</th>
+                    <th>IP</th>
+                    <th th:text="#{admin.user.eventActor}">Wykonał</th>
+                    <th th:text="#{admin.user.eventDetails}">Szczegóły</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="event : ${events}">
+                    <td th:text="${#temporals.format(event.createdAt.atZone(timeZone), 'dd.MM.yyyy HH:mm:ss')}">14.12.2026 12:00:00</td>
+                    <td th:text="${event.type}">LOGIN_SUCCESS</td>
+                    <td th:text="${event.ip} ?: '-'">127.0.0.1</td>
+                    <td th:text="${event.actor} ?: '-'">admin</td>
+                    <td class="admin-reason" th:text="${event.details}">szczegóły</td>
+                </tr>
+                </tbody>
+            </table>
+        </section>
+    </div>
+</body>
+</html>

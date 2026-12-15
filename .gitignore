@@ -43,3 +43,7 @@ erd/
 
 ### Local notes ###
 TODO.md
+
+### Tool state ###
+**/.omc
+.claude/

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|SekankoAuth - #{consent.title}|">SekankoAuth - Zgoda na dostęp</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <div class="auth-card">
+        <div class="header">
+            <div class="logo">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+            </div>
+            <h1 th:text="#{consent.title}">Zgoda na dostęp</h1>
+            <p class="subtitle" th:text="#{consent.loggedInAs(${displayName})}">Zalogowano jako marian2000</p>
+        </div>
+
+        <p class="section-info" th:utext="#{consent.info(${#strings.escapeXml(clientName)})}">
+            Aplikacja <strong>Sekanko Hub</strong> prosi o dostęp do Twojego konta.
+        </p>
+
+        <form th:action="@{${authorizationEndpoint}}" method="post">
+            <input type="hidden" name="client_id" th:value="${clientId}">
+            <input type="hidden" name="state" th:value="${state}" th:if="${state != null}">
+
+            <div class="form-group" th:if="${!scopesToApprove.isEmpty()}">
+                <p class="section-title" th:text="#{consent.scopes.new}">Aplikacja prosi o uprawnienia:</p>
+                <label class="checkbox-group" th:each="scope : ${scopesToApprove}">
+                    <input type="checkbox" name="scope" th:value="${scope.name}" checked>
+                    <span class="checkbox-text" th:text="${scope.description}">Podstawowe dane profilu</span>
+                </label>
+            </div>
+
+            <div class="form-group" th:if="${!scopesApproved.isEmpty()}">
+                <p class="section-title" th:text="#{consent.scopes.approved}">Uprawnienia przyznane wcześniej:</p>
+                <label class="checkbox-group" th:each="scope : ${scopesApproved}">
+                    <input type="checkbox" th:value="${scope.name}" checked disabled>
+                    <span class="checkbox-text" th:text="${scope.description}">Adres e-mail</span>
+                </label>
+            </div>
+
+            <button type="submit" class="btn btn-primary" th:text="#{consent.allow}">Zezwól</button>
+        </form>
+
+        <form th:action="@{${authorizationEndpoint}}" method="post" class="consent-cancel">
+            <input type="hidden" name="client_id" th:value="${clientId}">
+            <input type="hidden" name="state" th:value="${state}" th:if="${state != null}">
+            <button type="submit" class="btn btn-secondary" th:text="#{consent.deny}">Anuluj</button>
+        </form>
+
+        <p class="discord-legal">
+            <span th:text="#{consent.privacy.prefix}">Dane przekazujemy zgodnie z</span>
+            <a th:href="@{/polityka-prywatnosci}" th:text="#{consent.privacy.link}">polityką prywatności</a>.
+            <span th:text="#{consent.revoke}">Zgodę możesz w każdej chwili cofnąć na stronie swojego konta.</span>
+        </p>
+    </div>
+</body>
+</html>

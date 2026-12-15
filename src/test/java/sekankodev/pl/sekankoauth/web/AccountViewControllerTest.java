@@ -9,17 +9,26 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 import sekankodev.pl.sekankoauth.emailverification.EmailVerificationService;
 import sekankodev.pl.sekankoauth.emailverification.EmailVerificationService.ResendResult;
+import sekankodev.pl.sekankoauth.security.session.UserSessionService;
+import sekankodev.pl.sekankoauth.security.session.UserSessionService.UserSession;
+import sekankodev.pl.sekankoauth.user.AccountDeletionService;
+import sekankodev.pl.sekankoauth.user.AccountDeletionService.DeletionResult;
 import sekankodev.pl.sekankoauth.user.UserQueryService;
 import sekankodev.pl.sekankoauth.user.dto.AccountSummary;
 
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.List;
-
+import java.util.Locale;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,6 +45,14 @@ class AccountViewControllerTest {
     @Mock
     private EmailVerificationService emailVerificationService;
 
+    @Mock
+    private AccountDeletionService accountDeletionService;
+
+    @Mock
+    private ConnectedApps connectedApps;
+    @Mock
+    private UserSessionService userSessionService;
+
     @InjectMocks
     private AccountViewController controller;
 
@@ -47,7 +64,7 @@ class AccountViewControllerTest {
         void showsDisplayNameAndUnverifiedEmail() {
             when(userQueryService.getAccountSummary("johnny")).thenReturn(new AccountSummary("Johnny", "john@example.com", null, false, "john@example.com", null, true, false));
 
-            assertThat(controller.account(JOHNNY, model)).isEqualTo("account");
+            assertThat(controller.account(JOHNNY, model, Locale.ROOT)).isEqualTo("account");
 
             assertThat(model)
                     .containsEntry("displayName", "Johnny")
@@ -58,16 +75,33 @@ class AccountViewControllerTest {
         void hasNoEmailWhenItIsVerified() {
             when(userQueryService.getAccountSummary("johnny")).thenReturn(new AccountSummary("Johnny", null, null, false, "john@example.com", null, true, false));
 
-            controller.account(JOHNNY, model);
+            controller.account(JOHNNY, model, Locale.ROOT);
 
             assertThat(model).containsEntry("displayName", "Johnny");
             assertThat(model.getAttribute("unverifiedEmail")).isNull();
         }
 
         @Test
+        void listsConnectedAppsAndSessions() {
+            ReflectionTestUtils.setField(controller, "timeZone", ZoneId.of("UTC"));
+            when(userQueryService.getAccountSummary("johnny")).thenReturn(AccountSummary.unknown("johnny"));
+            List<ConnectedApps.ConnectedApp> apps = List.of(new ConnectedApps.ConnectedApp("hub", "Hub", List.of(), null));
+            List<UserSession> sessions = List.of(new UserSession("Firefox / macOS", "10.0.0.1", Instant.parse("2026-01-01T10:00:00Z"), true));
+            when(connectedApps.forLogin("johnny", Locale.ROOT)).thenReturn(apps);
+            when(userSessionService.list("johnny")).thenReturn(sessions);
+
+            controller.account(JOHNNY, model, Locale.ROOT);
+
+            assertThat(model)
+                    .containsEntry("connectedApps", apps)
+                    .containsEntry("sessions", sessions)
+                    .containsEntry("timeZone", ZoneId.of("UTC"));
+        }
+
+        @Test
         void throwsWithoutAuthentication() {
             // never happens behind the security filter chain (/account requires login)
-            assertThatNullPointerException().isThrownBy(() -> controller.account(null, model));
+            assertThatNullPointerException().isThrownBy(() -> controller.account(null, model, Locale.ROOT));
         }
     }
 
@@ -111,6 +145,39 @@ class AccountViewControllerTest {
 
             assertThatThrownBy(() -> controller.resendVerificationEmail(JOHNNY, redirectAttributes)).isSameAs(unexpected);
             assertThat(Map.<String, Object>copyOf(redirectAttributes.getFlashAttributes())).isEmpty();
+        }
+    }
+
+    @Nested
+    class DeleteAccount {
+        private final RedirectAttributesModelMap redirectAttributes = new RedirectAttributesModelMap();
+
+        private String delete(boolean fromTerms) {
+            return controller.deleteAccount(JOHNNY, "bad", null, fromTerms,
+                    new MockHttpServletRequest(), new MockHttpServletResponse(), redirectAttributes);
+        }
+
+        @Test
+        void returnsToAccountPageAfterFailure() {
+            when(accountDeletionService.deleteAccount("johnny", "bad", null)).thenReturn(DeletionResult.WRONG_PASSWORD);
+
+            assertThat(delete(false)).isEqualTo("redirect:/account");
+
+            assertThat(redirectAttributes.getFlashAttributes().get("accountMessage")).isEqualTo("account.error.wrongPassword");
+        }
+
+        @Test
+        void returnsToTermsPageAfterFailureFromThere() {
+            when(accountDeletionService.deleteAccount("johnny", "bad", null)).thenReturn(DeletionResult.WRONG_PASSWORD);
+
+            assertThat(delete(true)).isEqualTo("redirect:/terms/accept");
+        }
+
+        @Test
+        void logsOutAndGoesToLoginAfterDeletion() {
+            when(accountDeletionService.deleteAccount("johnny", "bad", null)).thenReturn(DeletionResult.DELETED);
+
+            assertThat(delete(true)).isEqualTo("redirect:/login?deleted");
         }
     }
 }

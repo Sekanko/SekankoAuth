@@ -137,7 +137,7 @@ public class PasswordResetTokenService {
         SekankoUser user = token.getUser();
         user.setPassword(passwordEncoder.encode(newPassword));
         // someone who knew the old password must not stay logged in
-        eventPublisher.publishEvent(new CredentialsChangedEvent(user.getLogin()));
+        eventPublisher.publishEvent(new CredentialsChangedEvent(user.getLogin(), user.verifiedEmail(), user.getDisplayName(), true));
         // after the password change, which deleteAllByUserId flushes before clearing the persistence context
         tokenRepo.deleteAllByUserId(user.getId());
         return new ResetResult(ResetStatus.RESET, user.getLogin());

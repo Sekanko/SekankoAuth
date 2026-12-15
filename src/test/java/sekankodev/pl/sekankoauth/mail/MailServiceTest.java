@@ -22,7 +22,7 @@ import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 class MailServiceTest {
-    private static final String FROM = "SekankoAuth <no-reply@sekanko.pl>";
+    private static final String FROM = "SekankoAuth <no-reply@sekankodev.pl>";
 
     @Mock
     private JavaMailSender mailSender;

@@ -49,7 +49,7 @@ public class AccountDeletionService {
         }
 
         userRepo.delete(user);
-        eventPublisher.publishEvent(new AccountDeletedEvent(user.getLogin()));
+        eventPublisher.publishEvent(new AccountDeletedEvent(user.getLogin(), user.verifiedEmail(), user.getDisplayName()));
         log.info("Account {} deleted by its owner", user.getId());
         return DeletionResult.DELETED;
     }

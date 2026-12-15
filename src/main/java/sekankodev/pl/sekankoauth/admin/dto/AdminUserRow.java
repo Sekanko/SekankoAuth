@@ -6,7 +6,8 @@ import java.util.UUID;
 /**
  * One account on the admin user list.
  *
- * @param admin the account has the admin role (it cannot be blocked from the panel)
+ * @param admin         the account has the admin role (it cannot be blocked from the panel)
+ * @param blockedReason why the account was blocked, {@code null} for an active account
  */
 public record AdminUserRow(
         UUID id,
@@ -17,6 +18,7 @@ public record AdminUserRow(
         boolean discordLinked,
         boolean enabled,
         boolean admin,
-        Instant createdAt
+        Instant createdAt,
+        String blockedReason
 ) {
 }

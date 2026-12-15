@@ -7,6 +7,8 @@ import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import sekankodev.pl.sekankoauth.role.Role;
 
+import java.time.Instant;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 class SekankoUserTest {
@@ -96,6 +98,48 @@ class SekankoUserTest {
             user.setEmail("other@b.pl");
 
             assertThat(user.isEmailVerified()).isTrue();
+        }
+    }
+
+    @Nested
+    class VerifiedEmail {
+
+        @Test
+        void returnsVerifiedAddress() {
+            assertThat(new SekankoUser().setEmail("a@b.pl").setEmailVerified(true).verifiedEmail()).isEqualTo("a@b.pl");
+        }
+
+        @Test
+        void isNullForUnverifiedAddress() {
+            assertThat(new SekankoUser().setEmail("a@b.pl").verifiedEmail()).isNull();
+        }
+    }
+
+    @Nested
+    class Block {
+
+        @Test
+        void disablesAccountAndKeepsReason() {
+            Instant at = Instant.parse("2026-12-15T10:00:00Z");
+
+            SekankoUser user = new SekankoUser().block("spam", at);
+
+            assertThat(user.isEnabled()).isFalse();
+            assertThat(user.getBlockedReason()).isEqualTo("spam");
+            assertThat(user.getBlockedAt()).isEqualTo(at);
+        }
+    }
+
+    @Nested
+    class Unblock {
+
+        @Test
+        void enablesAccountAndClearsReason() {
+            SekankoUser user = new SekankoUser().block("spam", Instant.now()).unblock();
+
+            assertThat(user.isEnabled()).isTrue();
+            assertThat(user.getBlockedReason()).isNull();
+            assertThat(user.getBlockedAt()).isNull();
         }
     }
 }

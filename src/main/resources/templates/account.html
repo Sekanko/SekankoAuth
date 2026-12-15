@@ -113,6 +113,33 @@
             </form>
         </section>
 
+        <section class="account-section">
+            <h2 class="section-title" th:text="#{account.apps.title}">Połączone aplikacje</h2>
+            <p class="section-info" th:if="${connectedApps.isEmpty()}" th:text="#{account.apps.none}">Żadna aplikacja nie ma dostępu do Twojego konta.</p>
+            <th:block th:replace="~{fragments :: appList(${connectedApps}, '/account/apps')}"></th:block>
+        </section>
+
+        <section class="account-section">
+            <h2 class="section-title" th:text="#{account.sessions.title}">Aktywne sesje</h2>
+            <p class="section-info" th:text="#{account.sessions.info}">Urządzenia, na których jesteś zalogowany.</p>
+            <th:block th:replace="~{fragments :: sessionList(${sessions})}"></th:block>
+            <div class="account-actions">
+                <form th:if="${#lists.size(sessions) > 1}" th:action="@{/account/sessions/logout-others}" method="post">
+                    <button type="submit" class="btn btn-secondary" th:text="#{account.sessions.logoutOthers}">Wyloguj inne sesje</button>
+                </form>
+                <form th:action="@{/account/sessions/logout-everywhere}" method="post">
+                    <button type="submit" class="btn btn-secondary" th:text="#{account.sessions.logoutEverywhere}">Wyloguj wszędzie</button>
+                </form>
+            </div>
+            <p class="section-info" th:text="#{account.sessions.logoutEverywhereInfo}">Wyloguj wszędzie kończy też dostęp aplikacji.</p>
+        </section>
+
+        <section class="account-section">
+            <h2 class="section-title" th:text="#{account.export.title}">Pobierz swoje dane</h2>
+            <p class="section-info" th:text="#{account.export.info}">Plik JSON z danymi Twojego konta.</p>
+            <a th:href="@{/account/export}" class="btn btn-secondary btn-link" th:text="#{account.export.submit}">Pobierz dane (JSON)</a>
+        </section>
+
         <details class="account-section" th:open="${openSection == 'delete'}">
             <summary th:text="#{account.delete.title}">Usuń konto</summary>
             <p class="section-info" th:text="#{account.delete.info}">Usunięcie konta jest nieodwracalne.</p>

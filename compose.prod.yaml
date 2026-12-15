@@ -1,0 +1,51 @@
+# Production: the application and PostgreSQL on one host, behind a TLS reverse proxy (nginx, Caddy, ...) that
+# forwards to 127.0.0.1:8080 and sends X-Forwarded-For/-Proto/-Host. A single instance only (sessions and rate-limit
+# counters are in memory).
+# Secrets (DB_PASSWORD, SMTP_PASSWORD, DISCORD_CLIENT_SECRET, SEKANKO_JWT_*_PASSWORD, ...) go to the .env file next
+# to this file (not in git); the list of variables is in README.md ("Produkcja").
+# Usage: docker compose -f compose.prod.yaml up -d --build
+services:
+  sekankoauth:
+    build: .
+    image: sekankoauth:latest
+    container_name: sekankoauth
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-sekanko_auth}
+    ports:
+      - "127.0.0.1:8080:8080"
+    # Console output (WARN and above, see application-prod.properties) also lands in Docker's own log. That log is
+    # rotated by size only (at most 5 x 10 MB), so it holds far less than 90 days: the authoritative server log with
+    # the 90-day history (privacy policy, section 5) is the file in the sekanko-auth-logs volume.
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "5"
+    volumes:
+      - ./secrets/sekanko-keys.p12:/run/secrets/sekanko-keys.p12:ro
+      - sekanko-auth-logs:/var/log/sekankoauth
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: sekankoauth-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-sekanko_auth}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - sekanko-auth-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  sekanko-auth-db-data:
+  sekanko-auth-logs:

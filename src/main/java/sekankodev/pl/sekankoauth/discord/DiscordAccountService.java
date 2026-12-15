@@ -3,12 +3,15 @@ package sekankodev.pl.sekankoauth.discord;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sekankodev.pl.sekankoauth.common.util.EmailNormalizer;
 import sekankodev.pl.sekankoauth.role.RoleService;
 import sekankodev.pl.sekankoauth.user.SekankoUser;
 import sekankodev.pl.sekankoauth.user.SekankoUserRepository;
+import sekankodev.pl.sekankoauth.user.event.DiscordLinkedEvent;
+import sekankodev.pl.sekankoauth.user.event.DiscordUnlinkedEvent;
 
 import java.time.Instant;
 import java.util.HashSet;
@@ -45,6 +48,7 @@ public class DiscordAccountService {
     private final SekankoUserRepository userRepo;
     private final RoleService roleService;
     private final DiscordProfileSync discordProfileSync;
+    private final ApplicationEventPublisher eventPublisher;
 
     /**
      * The Discord button on /login states that continuing accepts the terms.
@@ -92,6 +96,7 @@ public class DiscordAccountService {
                 return LinkResult.of(LinkStatus.DISCORD_IN_USE);
             }
             user.setDiscordId(profile.id());
+            eventPublisher.publishEvent(new DiscordLinkedEvent(user.getLogin(), user.verifiedEmail(), user.getDisplayName()));
             log.info("User {} linked a Discord account", user.getId());
         }
         discordProfileSync.apply(user, profile);
@@ -113,6 +118,7 @@ public class DiscordAccountService {
         user.setDiscordId(null)
                 .setNickname(null)
                 .setDiscordAvatarHash(null);
+        eventPublisher.publishEvent(new DiscordUnlinkedEvent(user.getLogin(), user.verifiedEmail(), user.getDisplayName()));
         log.info("User {} unlinked the Discord account", user.getId());
         return true;
     }

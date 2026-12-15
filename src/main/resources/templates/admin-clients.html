@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|SekankoAuth - #{admin.clients.title}|">SekankoAuth - Aplikacje</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <div class="auth-card wide-card">
+        <div class="header">
+            <h1 th:text="#{admin.clients.title}">Aplikacje OAuth</h1>
+            <p class="subtitle">
+                <a th:href="@{/admin/users}" class="link" th:text="#{admin.users.title}">Użytkownicy</a>
+                <a th:href="@{/account}" class="link" th:text="#{admin.backToAccount}">Wróć do konta</a>
+            </p>
+        </div>
+
+        <div role="status" th:if="${adminMessage}"
+             th:class="${adminSuccess} ? 'success-msg' : 'error-msg'"
+             th:text="#{${adminMessage}}">Zapisano.</div>
+
+        <div class="notice-msg" role="status" th:if="${clientSecret}">
+            <p th:text="#{admin.clients.secretShownOnce(${secretClientId})}">Sekret klienta (widoczny tylko teraz):</p>
+            <code class="secret-box" th:text="${clientSecret}">sekret</code>
+        </div>
+
+        <p><a th:href="@{/admin/clients/new}" class="btn btn-primary btn-link" th:text="#{admin.clients.new}">Dodaj aplikację</a></p>
+
+        <p class="section-info" th:if="${#lists.isEmpty(clients)}" th:text="#{admin.clients.empty}">Brak aplikacji.</p>
+
+        <table class="admin-table" th:unless="${#lists.isEmpty(clients)}">
+            <thead>
+            <tr>
+                <th th:text="#{admin.clients.name}">Nazwa</th>
+                <th th:text="#{admin.clients.type}">Typ</th>
+                <th th:text="#{admin.clients.scopes}">Zakresy</th>
+                <th th:text="#{admin.users.status}">Status</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="client : ${clients}">
+                <td>
+                    <span th:text="${client.clientName}">Sekanko Hub</span>
+                    <div class="admin-reason" th:text="${client.clientId}">sekanko-hub</div>
+                    <div class="admin-reason" th:if="${client.requiredRole}" th:text="#{admin.clients.requiredRole(${client.requiredRole})}">Wymagana rola: ROLE_ADMIN</div>
+                </td>
+                <td th:text="${client.confidential} ? #{admin.clients.confidential} : #{admin.clients.public}">poufna</td>
+                <td class="admin-reason" th:text="${#strings.setJoin(client.scopes, ' ')}">openid profile</td>
+                <td th:text="${client.disabled} ? #{admin.clients.disabledStatus} : #{admin.users.active}">aktywna</td>
+                <td>
+                    <a th:href="@{/admin/clients/{id}/edit(id=${client.clientId})}" class="btn btn-secondary btn-small btn-link" th:text="#{admin.clients.edit}">Edytuj</a>
+                    <form th:if="${client.confidential}" th:action="@{/admin/clients/{id}/secret(id=${client.clientId})}" method="post">
+                        <button type="submit" class="btn btn-secondary btn-small" th:text="#{admin.clients.resetSecret}">Nowy sekret</button>
+                    </form>
+                    <form th:unless="${client.disabled}" th:action="@{/admin/clients/{id}/disable(id=${client.clientId})}" method="post">
+                        <button type="submit" class="btn btn-secondary btn-small" th:text="#{admin.clients.disable}">Wyłącz</button>
+                    </form>
+                    <form th:if="${client.disabled}" th:action="@{/admin/clients/{id}/enable(id=${client.clientId})}" method="post">
+                        <button type="submit" class="btn btn-secondary btn-small" th:text="#{admin.clients.enable}">Włącz</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</body>
+</html>

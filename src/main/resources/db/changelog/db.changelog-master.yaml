@@ -35,3 +35,12 @@ databaseChangeLog:
   - include:
       file: changes/012-terms-acceptance.sql
       relativeToChangelogFile: true
+  - include:
+      file: changes/013-user-block-reason.sql
+      relativeToChangelogFile: true
+  - include:
+      file: changes/014-security-event.sql
+      relativeToChangelogFile: true
+  - include:
+      file: changes/015-security-event-actor.sql
+      relativeToChangelogFile: true

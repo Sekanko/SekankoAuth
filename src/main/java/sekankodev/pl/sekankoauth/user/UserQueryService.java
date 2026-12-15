@@ -4,10 +4,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import sekankodev.pl.sekankoauth.common.RetentionProperties;
 import sekankodev.pl.sekankoauth.user.dto.AccountSummary;
 import sekankodev.pl.sekankoauth.user.dto.UserTokenClaims;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 
@@ -20,11 +20,10 @@ import java.util.Optional;
 public class UserQueryService {
     private final SekankoUserRepository userRepo;
 
-    /**
-     * How long a new account may use client applications before confirming its e-mail address.
-     */
-    @Value("${sekanko.mail.verification.grace-period}")
-    private Duration verificationGracePeriod;
+    private final RetentionProperties retention;
+
+    @Value("${sekanko.terms.version}")
+    private String termsVersion;
 
     /**
      * Data for access token claims, loaded in a single query (roles via entity graph).
@@ -37,7 +36,7 @@ public class UserQueryService {
                         user.getLogin(),
                         UserAuthorities.roleNames(user),
                         user.isEnabled(),
-                        user.isEmailVerificationOverdue(verificationGracePeriod, now)
+                        user.isEmailVerificationOverdue(retention.verificationGracePeriod(), now)
                 ));
     }
 
@@ -47,7 +46,17 @@ public class UserQueryService {
     public boolean isEmailVerificationOverdue(String login) {
         Instant now = Instant.now();
         return userRepo.findByLogin(login)
-                .map(user -> user.isEmailVerificationOverdue(verificationGracePeriod, now))
+                .map(user -> user.isEmailVerificationOverdue(retention.verificationGracePeriod(), now))
+                .orElse(false);
+    }
+
+    /**
+     * True when the user has not accepted the current terms version (also for accounts that never recorded an
+     * acceptance). Unknown users are not asked: the caller decides what to do with them.
+     */
+    public boolean isTermsAcceptanceRequired(String login) {
+        return userRepo.findByLogin(login)
+                .map(user -> !termsVersion.equals(user.getTermsVersion()))
                 .orElse(false);
     }
 
@@ -57,8 +66,8 @@ public class UserQueryService {
                 .map(user -> new AccountSummary(
                         user.getDisplayName(),
                         user.getEmail() != null && !user.isEmailVerified() ? user.getEmail() : null,
-                        user.emailVerificationDeadline(verificationGracePeriod),
-                        user.isEmailVerificationOverdue(verificationGracePeriod, now),
+                        user.emailVerificationDeadline(retention.verificationGracePeriod()),
+                        user.isEmailVerificationOverdue(retention.verificationGracePeriod(), now),
                         user.getEmail(),
                         user.getPendingEmail(),
                         user.hasLocalPassword(),

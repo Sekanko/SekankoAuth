@@ -6,13 +6,10 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AccountStatusUserDetailsChecker;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.config.annotation.web.configurers.oauth2.server.authorization.OAuth2AuthorizationServerConfigurer;
 import org.springframework.security.config.annotation.web.configurers.SessionManagementConfigurer;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.core.session.SessionRegistryImpl;
@@ -20,11 +17,9 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
-import org.springframework.security.oauth2.server.authorization.oidc.web.authentication.OidcLogoutAuthenticationSuccessHandler;
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
-import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationFailureHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.logout.LogoutFilter;
@@ -36,10 +31,10 @@ import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
-import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
-import sekankodev.pl.sekankoauth.authserver.EmailVerificationRequiredFilter;
-import sekankodev.pl.sekankoauth.authserver.OidcLogoutHandler;
-import sekankodev.pl.sekankoauth.authserver.OidcUserInfoService;
+import org.springframework.security.web.util.matcher.AndRequestMatcher;
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import sekankodev.pl.sekankoauth.discord.DiscordLoginFailureHandler;
 import sekankodev.pl.sekankoauth.discord.DiscordLoginSuccessHandler;
 import sekankodev.pl.sekankoauth.discord.DiscordOAuth2Service;
@@ -47,15 +42,17 @@ import sekankodev.pl.sekankoauth.security.ratelimit.LoginAttemptService;
 import sekankodev.pl.sekankoauth.security.ratelimit.LoginLockFilter;
 import sekankodev.pl.sekankoauth.security.ratelimit.RateLimitProperties;
 import sekankodev.pl.sekankoauth.security.ratelimit.RequestRateLimitFilter;
+import sekankodev.pl.sekankoauth.security.session.SessionDeviceFilter;
+import sekankodev.pl.sekankoauth.security.session.SessionDeviceRegistry;
 import sekankodev.pl.sekankoauth.user.UserQueryService;
 
 import java.util.List;
-import java.util.Set;
 
 /**
- * Security filter chains: (1) OAuth2 Authorization Server endpoints, (2) the rest of the application
- * (login form, Discord login, Thymeleaf pages). Authorization server infrastructure (keys, JDBC storage)
- * is in {@link sekankodev.pl.sekankoauth.authserver.AuthorizationServerConfig}.
+ * The default security filter chain (login form, Discord login, Thymeleaf pages) and the beans both chains share.
+ * The chain of the OAuth2 Authorization Server endpoints is in {@link AuthorizationServerSecurityConfig}, response
+ * headers in {@link SecurityHeaders}, keys and storage in
+ * {@link sekankodev.pl.sekankoauth.authserver.AuthorizationServerConfig}.
  */
 @Configuration
 @EnableWebSecurity
@@ -64,7 +61,7 @@ public class SecurityConfig {
     @Value("${sekanko.admin.role}")
     private String adminRole;
 
-    private static final String LOGIN_PAGE = "/login";
+    static final String LOGIN_PAGE = "/login";
     private static final String REGISTER_PAGE = "/register";
     private static final String FORGOT_PASSWORD_PAGE = "/forgot-password";
     private static final String RESET_PASSWORD_PAGE = "/reset-password";
@@ -73,61 +70,8 @@ public class SecurityConfig {
     private static final String[] PUBLIC_PATHS = {
             "/", LOGIN_PAGE, REGISTER_PAGE, "/regulamin", "/polityka-prywatnosci", "/verify-email", "/verify-email/result",
             FORGOT_PASSWORD_PAGE, RESET_PASSWORD_PAGE,
-            "/css/**", "/js/**", "/favicon.ico", "/error"
+            "/css/**", "/js/**", "/favicon.ico", "/error", "/actuator/health"
     };
-
-    @Bean
-    @Order(1)
-    public SecurityFilterChain authorizationServerSecurityFilterChain(
-            HttpSecurity http,
-            RequestCache requestCache,
-            SecurityContextRepository securityContextRepository,
-            OidcUserInfoService oidcUserInfoService,
-            UserQueryService userQueryService,
-            AuthorizationServerSettings authorizationServerSettings,
-            OidcLogoutHandler oidcLogoutHandler,
-            SessionRegistry sessionRegistry
-    ) {
-        OAuth2AuthorizationServerConfigurer authorizationServerConfigurer = new OAuth2AuthorizationServerConfigurer();
-        OidcLogoutAuthenticationSuccessHandler logoutSuccessHandler = new OidcLogoutAuthenticationSuccessHandler();
-        logoutSuccessHandler.setLogoutHandler(oidcLogoutHandler);
-        return http
-                .securityMatcher(authorizationServerConfigurer.getEndpointsMatcher())
-                .with(authorizationServerConfigurer, authorizationServer -> authorizationServer
-                        .oidc(oidc -> oidc
-                                .userInfoEndpoint(userInfo -> userInfo.userInfoMapper(context ->
-                                        oidcUserInfoService.loadUserInfo(
-                                                context.getAuthorization().getPrincipalName(),
-                                                context.getAccessToken().getScopes()
-                                        )
-                                ))
-                                // RP-initiated logout (/connect/logout): also revokes the client's tokens
-                                .logoutEndpoint(logout -> logout.logoutResponseHandler(logoutSuccessHandler))
-                        )
-                )
-                .authorizeHttpRequests(authorize -> authorize
-                        .anyRequest().authenticated()
-                )
-                .requestCache(cache -> cache.requestCache(requestCache))
-                .securityContext(context -> context.securityContextRepository(securityContextRepository))
-                // an expired session (password changed, account blocked) must not authorize client applications
-                .sessionManagement(session -> trackSessions(session, sessionRegistry))
-                // lets /userinfo (and other OIDC endpoints) accept the access token as a Bearer token
-                .oauth2ResourceServer(resourceServer -> resourceServer.jwt(Customizer.withDefaults()))
-                // after the security context is loaded, before the authorization endpoint filter
-                .addFilterAfter(
-                        new EmailVerificationRequiredFilter(
-                                authorizationServerSettings.getAuthorizationEndpoint(), userQueryService),
-                        LogoutFilter.class
-                )
-                .exceptionHandling(exceptions -> exceptions
-                        .defaultAuthenticationEntryPointFor(
-                                new LoginUrlAuthenticationEntryPoint(LOGIN_PAGE),
-                                htmlRequestMatcher()
-                        )
-                )
-                .build();
-    }
 
     @Bean
     @Order(2)
@@ -140,7 +84,9 @@ public class SecurityConfig {
             DiscordLoginFailureHandler discordLoginFailureHandler,
             RateLimitProperties rateLimitProperties,
             LoginAttemptService loginAttemptService,
-            SessionRegistry sessionRegistry
+            SessionRegistry sessionRegistry,
+            SessionDeviceRegistry sessionDeviceRegistry,
+            UserQueryService userQueryService
     ) {
         AuthenticationFailureHandler loginFailureHandler = new SimpleUrlAuthenticationFailureHandler(LOGIN_PAGE + "?error");
         return http
@@ -149,6 +95,7 @@ public class SecurityConfig {
                         .requestMatchers("/admin/**").hasAuthority(adminRole)
                         .anyRequest().authenticated()
                 )
+                .headers(SecurityHeaders::apply)
                 .requestCache(cache -> cache.requestCache(requestCache))
                 .securityContext(context -> context.securityContextRepository(securityContextRepository))
                 .sessionManagement(session -> trackSessions(session, sessionRegistry))
@@ -158,6 +105,11 @@ public class SecurityConfig {
                         .usernameParameter(USERNAME_PARAMETER)
                         .failureHandler(loginFailureHandler)
                         .permitAll()
+                )
+                .addFilterAfter(new SessionDeviceFilter(sessionDeviceRegistry), LogoutFilter.class)
+                .addFilterAfter(
+                        new TermsAcceptanceRequiredFilter(accountPagesRequiringTerms(), userQueryService, requestCache),
+                        LogoutFilter.class
                 )
                 .addFilterBefore(
                         new RequestRateLimitFilter(rateLimitProperties, LOGIN_PAGE, REGISTER_PAGE,
@@ -179,12 +131,25 @@ public class SecurityConfig {
     }
 
     /**
+     * The account pages need the current terms accepted. Downloading the data and deleting the account do not:
+     * the rights of access and erasure must not depend on accepting new terms.
+     */
+    static RequestMatcher accountPagesRequiringTerms() {
+        PathPatternRequestMatcher.Builder paths = PathPatternRequestMatcher.withDefaults();
+        return new AndRequestMatcher(
+                new OrRequestMatcher(paths.matcher("/account"), paths.matcher("/account/**")),
+                new NegatedRequestMatcher(new OrRequestMatcher(
+                        paths.matcher(HttpMethod.GET, "/account/export"),
+                        paths.matcher(HttpMethod.POST, "/account/delete"))));
+    }
+
+    /**
      * Registers every login in the {@link SessionRegistry} (no limit on the number of sessions), so the sessions
      * of a user can be expired after a password change, blocking or deletion
      * ({@link sekankodev.pl.sekankoauth.security.session.AccessRevocationListener}). An expired session is logged out
      * on its next request.
      */
-    private static void trackSessions(SessionManagementConfigurer<HttpSecurity> session, SessionRegistry sessionRegistry) {
+    static void trackSessions(SessionManagementConfigurer<HttpSecurity> session, SessionRegistry sessionRegistry) {
         session.sessionConcurrency(concurrency -> concurrency
                 .maximumSessions(-1)
                 .sessionRegistry(sessionRegistry)
@@ -205,16 +170,6 @@ public class SecurityConfig {
     @Bean
     public HttpSessionEventPublisher httpSessionEventPublisher() {
         return new HttpSessionEventPublisher();
-    }
-
-    /**
-     * Matches only requests that explicitly accept HTML (browsers). Without ignoring the {@code MediaType.ALL} wildcard, any client sending
-     * the default Accept header (curl, HTTP libraries) would be redirected to /login instead of getting 401.
-     */
-    private static MediaTypeRequestMatcher htmlRequestMatcher() {
-        MediaTypeRequestMatcher matcher = new MediaTypeRequestMatcher(MediaType.TEXT_HTML);
-        matcher.setIgnoredMediaTypes(Set.of(MediaType.ALL));
-        return matcher;
     }
 
     /**

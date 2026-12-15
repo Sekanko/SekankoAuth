@@ -10,7 +10,10 @@
     <div class="auth-card wide-card">
         <div class="header">
             <h1 th:text="#{admin.users.title}">Użytkownicy</h1>
-            <p class="subtitle"><a th:href="@{/account}" class="link" th:text="#{admin.backToAccount}">Wróć do konta</a></p>
+            <p class="subtitle">
+                <a th:href="@{/admin/clients}" class="link" th:text="#{admin.clients.title}">Aplikacje OAuth</a>
+                <a th:href="@{/account}" class="link" th:text="#{admin.backToAccount}">Wróć do konta</a>
+            </p>
         </div>
 
         <div role="status" th:if="${adminMessage}"
@@ -37,7 +40,7 @@
             <tbody>
             <tr th:each="user : ${users}">
                 <td>
-                    <span th:text="${user.login}">marian2000</span>
+                    <a th:href="@{/admin/users/{id}(id=${user.id})}" class="link" th:text="${user.login}">marian2000</a>
                     <span class="admin-tag" th:if="${user.username != user.login}" th:text="${user.username}">Marian</span>
                     <span class="admin-tag" th:if="${user.discordLinked}">Discord</span>
                     <span class="admin-tag" th:if="${user.admin}">admin</span>
@@ -47,10 +50,16 @@
                     <span class="admin-tag" th:if="${user.email != null and !user.emailVerified}" th:text="#{admin.users.unverified}">niepotwierdzony</span>
                 </td>
                 <td th:text="${#temporals.format(user.createdAt.atZone(timeZone), 'dd.MM.yyyy')}">14.12.2026</td>
-                <td th:text="${user.enabled} ? #{admin.users.active} : #{admin.users.blockedStatus}">aktywne</td>
+                <td>
+                    <span th:text="${user.enabled} ? #{admin.users.active} : #{admin.users.blockedStatus}">aktywne</span>
+                    <div class="admin-reason" th:unless="${user.enabled or user.blockedReason == null}"
+                         th:text="#{admin.users.reason(${user.blockedReason})}">Powód: spam</div>
+                </td>
                 <td>
                     <form th:if="${user.enabled and !user.admin}" th:action="@{/admin/users/{id}/block(id=${user.id})}" method="post">
                         <input type="hidden" name="q" th:value="${query}">
+                        <input type="text" name="reason" maxlength="500" required
+                               th:placeholder="#{admin.users.reasonPlaceholder}" th:aria-label="#{admin.users.reasonLabel}">
                         <button type="submit" class="btn btn-secondary btn-small" th:text="#{admin.users.block}">Zablokuj</button>
                     </form>
                     <form th:unless="${user.enabled}" th:action="@{/admin/users/{id}/unblock(id=${user.id})}" method="post">

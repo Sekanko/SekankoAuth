@@ -20,6 +20,8 @@ import sekankodev.pl.sekankoauth.role.RoleNotFoundException;
 import sekankodev.pl.sekankoauth.role.RoleService;
 import sekankodev.pl.sekankoauth.user.SekankoUser;
 import sekankodev.pl.sekankoauth.user.SekankoUserRepository;
+import sekankodev.pl.sekankoauth.user.event.DiscordLinkedEvent;
+import sekankodev.pl.sekankoauth.user.event.DiscordUnlinkedEvent;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -46,14 +48,14 @@ class DiscordAccountServiceTest {
     private RoleService roleService;
     @Mock
     private DiscordProfileSync discordProfileSync;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
     /**
-     * Not dependencies of the service; kept so the moved scenarios still state that a Discord login
-     * neither hashes a password nor publishes the verification event.
+     * Not a dependency of the service; kept so the moved scenarios still state that a Discord login
+     * does not hash a password.
      */
     @Mock
     private PasswordEncoder passwordEncoder;
-    @Mock
-    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private DiscordAccountService service;
@@ -235,6 +237,75 @@ class DiscordAccountServiceTest {
             assertThatNullPointerException().isThrownBy(() -> service.findOrRegisterDiscordUser(null));
 
             verifyNoInteractions(userRepo);
+        }
+    }
+
+    @Nested
+    class Link {
+        private final DiscordProfile profile = new DiscordProfile("123456", "neo", "Neo", null, null);
+
+        private SekankoUser localUser() {
+            return new SekankoUser().setLogin("johnny").setUsername("johnny").setPassword("hash")
+                    .setEmail("j@x.pl").setEmailVerified(true);
+        }
+
+        @Test
+        void linksAndPublishesEventWithVerifiedEmail() {
+            SekankoUser user = localUser();
+            when(userRepo.findByLogin("johnny")).thenReturn(Optional.of(user));
+            when(userRepo.findByDiscordId("123456")).thenReturn(Optional.empty());
+
+            DiscordAccountService.LinkResult result = service.link("johnny", profile);
+
+            assertThat(result.status()).isEqualTo(DiscordAccountService.LinkStatus.LINKED);
+            assertThat(user.getDiscordId()).isEqualTo("123456");
+            verify(eventPublisher).publishEvent(new DiscordLinkedEvent("johnny", "j@x.pl", "johnny"));
+        }
+
+        @Test
+        void refreshingAlreadyLinkedAccountPublishesNoEvent() {
+            SekankoUser user = localUser().setDiscordId("123456");
+            when(userRepo.findByLogin("johnny")).thenReturn(Optional.of(user));
+
+            service.link("johnny", profile);
+
+            verifyNoInteractions(eventPublisher);
+        }
+
+        @Test
+        void discordAccountOfAnotherUserIsRefusedWithoutEvent() {
+            when(userRepo.findByLogin("johnny")).thenReturn(Optional.of(localUser()));
+            when(userRepo.findByDiscordId("123456")).thenReturn(Optional.of(new SekankoUser()));
+
+            assertThat(service.link("johnny", profile).status()).isEqualTo(DiscordAccountService.LinkStatus.DISCORD_IN_USE);
+
+            verifyNoInteractions(eventPublisher);
+        }
+    }
+
+    @Nested
+    class Unlink {
+
+        @Test
+        void unlinksAndPublishesEvent() {
+            SekankoUser user = new SekankoUser().setLogin("johnny").setUsername("johnny").setPassword("hash")
+                    .setDiscordId("123456").setNickname("Neo").setEmail("j@x.pl").setEmailVerified(true);
+            when(userRepo.findByLogin("johnny")).thenReturn(Optional.of(user));
+
+            assertThat(service.unlink("johnny")).isTrue();
+
+            assertThat(user.getDiscordId()).isNull();
+            verify(eventPublisher).publishEvent(new DiscordUnlinkedEvent("johnny", "j@x.pl", "johnny"));
+        }
+
+        @Test
+        void accountWithoutPasswordCannotUnlinkAndPublishesNothing() {
+            SekankoUser user = new SekankoUser().setLogin("discord_1").setDiscordId("1");
+            when(userRepo.findByLogin("discord_1")).thenReturn(Optional.of(user));
+
+            assertThat(service.unlink("discord_1")).isFalse();
+
+            verifyNoInteractions(eventPublisher);
         }
     }
 }
