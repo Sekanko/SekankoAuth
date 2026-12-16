@@ -73,9 +73,9 @@ public interface SekankoUserRepository extends JpaRepository<SekankoUser, UUID> 
 
     /**
      * Admin search: login, username or e-mail containing {@code query} (case-insensitive), newest accounts first.
-     * An empty query lists the newest accounts.
+     * An empty query lists the newest accounts. Roles are loaded in batches (see {@code SekankoUser#roles}): a fetch
+     * join with a page limit would make Hibernate page in memory.
      */
-    @EntityGraph(attributePaths = "roles")
     @Query("""
             SELECT u FROM SekankoUser u
             WHERE :query = ''

@@ -10,7 +10,8 @@ import java.util.stream.Collectors;
 
 /**
  * Converts the user's roles to Spring Security authorities / token claims.
- * The roles must be loaded (entity graph or a freshly created user).
+ * The roles must be loaded: call inside a transaction, or load the user with the roles entity graph (or use a freshly
+ * created user). Open-in-view is off, so lazy roles cannot be loaded later in the request.
  */
 public final class UserAuthorities {
     private UserAuthorities() {

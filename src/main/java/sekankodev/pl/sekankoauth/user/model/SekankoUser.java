@@ -6,6 +6,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.Accessors;
 import org.apache.commons.lang3.StringUtils;
+import org.hibernate.annotations.BatchSize;
 import sekankodev.pl.sekankoauth.common.util.EmailNormalizer;
 import sekankodev.pl.sekankoauth.role.Role;
 
@@ -86,6 +87,7 @@ public class SekankoUser {
     private String termsVersion;
 
     @ManyToMany(fetch = FetchType.LAZY)
+    @BatchSize(size = 50)
     @JoinTable(
             name = "user_roles",
             joinColumns = @JoinColumn(name = "user_id"),
