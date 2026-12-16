@@ -88,9 +88,10 @@ class SecurityEventTransmitterTest {
     class NewHttpClient {
 
         @Test
-        void doesNotFollowRedirectsAndTimesOutConnecting() {
+        void usesHttp11WithoutRedirectsAndTimesOutConnecting() {
             HttpClient client = SecurityEventTransmitter.newHttpClient();
 
+            assertThat(client.version()).isEqualTo(HttpClient.Version.HTTP_1_1);
             assertThat(client.followRedirects()).isEqualTo(HttpClient.Redirect.NEVER);
             assertThat(client.connectTimeout()).isEqualTo(Optional.of(Duration.ofSeconds(5)));
         }

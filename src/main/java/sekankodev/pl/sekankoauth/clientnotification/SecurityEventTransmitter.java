@@ -32,8 +32,13 @@ public class SecurityEventTransmitter {
         this.restClient = restClient;
     }
 
+    /**
+     * HTTP/1.1 only: over plain http the JDK client would otherwise ask for an h2c upgrade, and some servers
+     * (Node.js among them) answer that by closing the connection.
+     */
     static HttpClient newHttpClient() {
         return HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(TIMEOUT)
                 .followRedirects(HttpClient.Redirect.NEVER)
                 .build();
