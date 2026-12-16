@@ -10,7 +10,7 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
-import sekankodev.pl.sekankoauth.authserver.JwkProperties;
+import sekankodev.pl.sekankoauth.authserver.config.JwkProperties;
 
 import java.time.Instant;
 import java.util.Date;

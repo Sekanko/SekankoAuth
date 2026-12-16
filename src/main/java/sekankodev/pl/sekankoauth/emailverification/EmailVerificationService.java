@@ -17,8 +17,8 @@ import sekankodev.pl.sekankoauth.emailverification.EmailVerificationTokenService
 import sekankodev.pl.sekankoauth.emailverification.EmailVerificationTokenService.IssuedToken;
 import sekankodev.pl.sekankoauth.emailverification.EmailVerificationTokenService.VerifyStatus;
 import sekankodev.pl.sekankoauth.mail.MailService;
-import sekankodev.pl.sekankoauth.user.SekankoUser;
-import sekankodev.pl.sekankoauth.user.SekankoUserRepository;
+import sekankodev.pl.sekankoauth.user.model.SekankoUser;
+import sekankodev.pl.sekankoauth.user.repository.SekankoUserRepository;
 import sekankodev.pl.sekankoauth.user.event.UserRegisteredEvent;
 
 import java.time.ZoneId;

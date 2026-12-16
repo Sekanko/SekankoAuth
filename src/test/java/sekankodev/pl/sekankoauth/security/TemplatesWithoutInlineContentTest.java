@@ -1,6 +1,7 @@
 package sekankodev.pl.sekankoauth.security;
 
 import org.junit.jupiter.api.Test;
+import sekankodev.pl.sekankoauth.security.config.SecurityHeaders;
 
 import java.io.IOException;
 import java.net.URISyntaxException;

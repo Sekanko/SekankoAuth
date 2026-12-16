@@ -3,7 +3,7 @@
 # forwards to 127.0.0.1:8080 and sends X-Forwarded-For/-Proto/-Host. A single instance only (sessions and rate-limit
 # counters are in memory).
 # Secrets (DB_PASSWORD, SMTP_PASSWORD, DISCORD_CLIENT_SECRET, SEKANKO_JWT_*_PASSWORD, ...) go to the .env file next
-# to this file (not in git); the list of variables is in README.md ("Produkcja").
+# to this file (not in git); the list of variables is in docs/wdrozenie.md ("Zmienne środowiskowe").
 # Usage: docker compose -f compose.prod.yaml up -d --build
 services:
   sekankoauth:

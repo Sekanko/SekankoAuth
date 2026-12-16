@@ -15,10 +15,10 @@ import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.core.oidc.OidcScopes;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
-import sekankodev.pl.sekankoauth.authserver.TokenProperties;
+import sekankodev.pl.sekankoauth.authserver.config.TokenProperties;
 import sekankodev.pl.sekankoauth.authserver.client.SekankoClientSettings;
-import sekankodev.pl.sekankoauth.user.SekankoUserRepository;
-import sekankodev.pl.sekankoauth.user.UserRegistrationService;
+import sekankodev.pl.sekankoauth.user.repository.SekankoUserRepository;
+import sekankodev.pl.sekankoauth.user.service.UserRegistrationService;
 import sekankodev.pl.sekankoauth.user.dto.RegisterRequest;
 import sekankodev.pl.sekankoauth.user.exception.UserAlreadyExistsException;
 

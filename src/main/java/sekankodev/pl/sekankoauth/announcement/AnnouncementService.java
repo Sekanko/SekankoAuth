@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sekankodev.pl.sekankoauth.announcement.dto.AnnouncementForm;
 import sekankodev.pl.sekankoauth.announcement.dto.AnnouncementRow;
-import sekankodev.pl.sekankoauth.user.SekankoUserRepository;
+import sekankodev.pl.sekankoauth.user.repository.SekankoUserRepository;
 
 import java.time.Duration;
 import java.time.Instant;

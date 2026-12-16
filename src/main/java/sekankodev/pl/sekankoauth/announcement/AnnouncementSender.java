@@ -11,7 +11,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.util.UriComponentsBuilder;
 import sekankodev.pl.sekankoauth.config.AsyncConfig;
 import sekankodev.pl.sekankoauth.mail.MailService;
-import sekankodev.pl.sekankoauth.user.SekankoUserRepository;
+import sekankodev.pl.sekankoauth.user.repository.SekankoUserRepository;
 import sekankodev.pl.sekankoauth.user.dto.EmailRecipient;
 
 import java.time.Instant;

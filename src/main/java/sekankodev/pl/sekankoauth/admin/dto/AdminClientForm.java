@@ -6,7 +6,7 @@ import lombok.NoArgsConstructor;
 
 /**
  * The OAuth2 client form of the admin panel. Text fields are parsed and validated by
- * {@link sekankodev.pl.sekankoauth.admin.AdminClientService}, so the rules are in one place.
+ * {@link sekankodev.pl.sekankoauth.admin.service.AdminClientService}, so the rules are in one place.
  * <p>
  * A bean with setters, not a record: an unchecked checkbox is missing from the request, which a record constructor
  * would report as a binding error for a primitive; a bean gets the default ({@code false}) from the form field marker.

@@ -21,7 +21,7 @@ import java.util.function.Consumer;
  * Runs after the redirect URI is validated, so the error is never redirected to an unregistered address.
  * The roles come from the authenticated principal (the role check is skipped for an anonymous request, which is
  * sent to the login page first); the same rule is checked again against the database
- * when tokens are issued ({@link sekankodev.pl.sekankoauth.authserver.UserClaimsTokenCustomizer}).
+ * when tokens are issued ({@link sekankodev.pl.sekankoauth.authserver.service.UserClaimsTokenCustomizer}).
  */
 public final class ClientAccessValidator implements Consumer<OAuth2AuthorizationCodeRequestAuthenticationContext> {
     private static final String ERROR_URI = "https://datatracker.ietf.org/doc/html/rfc6749#section-4.1.2.1";

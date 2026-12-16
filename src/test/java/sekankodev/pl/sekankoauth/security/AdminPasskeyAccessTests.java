@@ -17,6 +17,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import sekankodev.pl.sekankoauth.TestcontainersConfiguration;
 import sekankodev.pl.sekankoauth.config.Profiles;
+import sekankodev.pl.sekankoauth.security.config.SecurityConfig;
 
 import java.time.Duration;
 import java.time.Instant;

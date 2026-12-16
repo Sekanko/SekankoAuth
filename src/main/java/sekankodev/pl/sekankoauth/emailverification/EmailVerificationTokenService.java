@@ -10,8 +10,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import sekankodev.pl.sekankoauth.common.util.EmailNormalizer;
 import sekankodev.pl.sekankoauth.common.util.SecureTokens;
-import sekankodev.pl.sekankoauth.user.SekankoUser;
-import sekankodev.pl.sekankoauth.user.SekankoUserRepository;
+import sekankodev.pl.sekankoauth.user.model.SekankoUser;
+import sekankodev.pl.sekankoauth.user.repository.SekankoUserRepository;
 import sekankodev.pl.sekankoauth.user.event.EmailChangeRequestedEvent;
 import sekankodev.pl.sekankoauth.user.event.EmailChangedEvent;
 

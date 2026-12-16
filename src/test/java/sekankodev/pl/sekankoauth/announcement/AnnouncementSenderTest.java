@@ -8,7 +8,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 import sekankodev.pl.sekankoauth.mail.MailService;
-import sekankodev.pl.sekankoauth.user.SekankoUserRepository;
+import sekankodev.pl.sekankoauth.user.repository.SekankoUserRepository;
 import sekankodev.pl.sekankoauth.user.dto.EmailRecipient;
 
 import java.util.List;

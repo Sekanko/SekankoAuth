@@ -10,7 +10,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
 import org.springframework.stereotype.Component;
-import sekankodev.pl.sekankoauth.authserver.JwkProperties;
+import sekankodev.pl.sekankoauth.authserver.config.JwkProperties;
 
 import java.time.Instant;
 import java.util.List;

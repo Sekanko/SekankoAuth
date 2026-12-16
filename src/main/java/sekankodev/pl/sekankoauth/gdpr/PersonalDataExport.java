@@ -1,6 +1,6 @@
 package sekankodev.pl.sekankoauth.gdpr;
 
-import sekankodev.pl.sekankoauth.authserver.ClientAccess;
+import sekankodev.pl.sekankoauth.authserver.model.ClientAccess;
 
 import java.time.Instant;
 import java.util.List;
