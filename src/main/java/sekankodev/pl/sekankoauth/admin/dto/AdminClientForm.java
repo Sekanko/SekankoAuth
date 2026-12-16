@@ -25,6 +25,8 @@ public class AdminClientForm {
     private String redirectUris = "";
     /** one URI per line, may be empty */
     private String postLogoutRedirectUris = "";
+    /** where the account deletion notification is sent, empty for none */
+    private String accountDeletionNotificationUri = "";
     private boolean profileScope = true;
     private boolean emailScope = true;
     /** {@code <resource>.<permission>} scopes separated by spaces, commas or new lines */

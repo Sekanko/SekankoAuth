@@ -16,6 +16,8 @@ import sekankodev.pl.sekankoauth.user.event.AccountDeletedEvent;
 import sekankodev.pl.sekankoauth.user.event.CredentialsChangedEvent;
 import sekankodev.pl.sekankoauth.user.event.RoleRevokedEvent;
 
+import java.util.UUID;
+
 import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
@@ -77,7 +79,7 @@ class AccessRevocationListenerTest {
 
         @Test
         void revokesAndRemovesConsents() {
-            listener.onAccountDeleted(new AccountDeletedEvent("johnny", null, "Johnny"));
+            listener.onAccountDeleted(new AccountDeletedEvent(UUID.randomUUID(), "johnny", null, "Johnny", null, null));
 
             verify(accessRevoker).revoke("johnny", null);
             verify(accessRevoker).deleteConsents("johnny");

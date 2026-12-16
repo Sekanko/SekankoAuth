@@ -7,6 +7,7 @@ import sekankodev.pl.sekankoauth.audit.SecurityEvent;
 import sekankodev.pl.sekankoauth.audit.SecurityEventService;
 import sekankodev.pl.sekankoauth.audit.SecurityEventType;
 import sekankodev.pl.sekankoauth.authserver.ClientAccessQueries;
+import sekankodev.pl.sekankoauth.security.passkey.PasskeyService;
 import sekankodev.pl.sekankoauth.user.SekankoUser;
 import sekankodev.pl.sekankoauth.user.SekankoUserRepository;
 import sekankodev.pl.sekankoauth.user.UserAuthorities;
@@ -34,6 +35,7 @@ public class PersonalDataExportService {
     private final SekankoUserRepository userRepo;
     private final ClientAccessQueries clientAccessQueries;
     private final SecurityEventService securityEventService;
+    private final PasskeyService passkeyService;
     private final ApplicationEventPublisher eventPublisher;
 
     public Optional<PersonalDataExport> export(String login) {
@@ -52,6 +54,10 @@ public class PersonalDataExportService {
                         user.getTermsVersion(), user.getTermsAcceptedAt()),
                 UserAuthorities.roleNames(user),
                 clientAccessQueries.findByPrincipal(user.getLogin()),
+                passkeyService.list(user.getLogin()).stream()
+                        .map(passkey -> new PersonalDataExport.Passkey(
+                                passkey.id(), passkey.label(), passkey.created(), passkey.lastUsed()))
+                        .toList(),
                 securityEventService.findForUser(user.getId(), MAX_EVENTS).stream()
                         .map(PersonalDataExportService::toEntry)
                         .toList());

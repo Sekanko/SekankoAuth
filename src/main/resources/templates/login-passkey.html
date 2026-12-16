@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
+    <title th:text="|SekankoAuth - #{passkey.verify.title}|">SekankoAuth - Potwierdź passkey</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <div class="auth-card">
+        <div class="header">
+            <div class="logo">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7.5" cy="15.5" r="5.5"></circle><path d="M21 2l-9.6 9.6"></path><path d="M15.5 7.5l3 3L22 7l-3-3"></path></svg>
+            </div>
+            <h1 th:text="#{passkey.verify.title}">Potwierdź passkey</h1>
+            <p class="subtitle" th:text="#{passkey.verify.subtitle}">Panel administratora wymaga drugiego składnika.</p>
+        </div>
+
+        <th:block th:if="${hasPasskeys}">
+            <div class="error-msg" role="alert" id="passkey-error" hidden th:text="#{passkey.verify.failed}">Nie udało się potwierdzić passkey.</div>
+            <div class="error-msg" role="alert" id="passkey-unsupported" hidden th:text="#{passkey.unsupported}">Ta przeglądarka nie obsługuje passkeys.</div>
+            <p class="section-info" th:text="#{passkey.verify.info}">Użyj passkey zapisanego dla tego konta.</p>
+            <button type="button" id="passkey-verify" class="btn btn-primary" th:text="#{passkey.verify.submit}">Potwierdź passkey</button>
+        </th:block>
+
+        <th:block th:unless="${hasPasskeys}">
+            <div class="notice-msg" th:text="#{passkey.verify.none}">Nie masz jeszcze passkey.</div>
+            <a th:href="@{/account}" class="btn btn-primary btn-link" th:text="#{passkey.verify.toAccount}">Przejdź do konta</a>
+        </th:block>
+
+        <p class="footer-text">
+            <a th:href="@{/account}" class="link" th:text="#{passkey.verify.back}">Wróć do konta</a>
+        </p>
+    </div>
+    <script th:src="@{/js/passkey.js}"></script>
+</body>
+</html>

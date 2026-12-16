@@ -74,7 +74,7 @@ class AdminClientsViewControllerTest {
 
         @Test
         void listsClients() {
-            List<AdminClientRow> rows = List.of(new AdminClientRow("hub", "Hub", true, false, Set.of("openid"), null));
+            List<AdminClientRow> rows = List.of(new AdminClientRow("hub", "Hub", true, false, Set.of("openid"), null, null));
             when(adminClientService.list()).thenReturn(rows);
 
             assertThat(controller.clients(model)).isEqualTo("admin-clients");

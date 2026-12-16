@@ -1,6 +1,7 @@
 package sekankodev.pl.sekankoauth.authserver.client;
 
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
 
 /**
@@ -17,6 +18,11 @@ public final class SekankoClientSettings {
      * A disabled client gets no new authorizations and no new tokens (refresh tokens stop working too).
      */
     public static final String DISABLED = "sekanko.disabled";
+    /**
+     * Where the client receives the account deletion Security Event Token (RFC 8935 push delivery); absent or blank
+     * means the client is not notified.
+     */
+    public static final String ACCOUNT_DELETION_NOTIFICATION_URI = "sekanko.account-deletion-notification-uri";
 
     private SekankoClientSettings() {
     }
@@ -38,6 +44,26 @@ public final class SekankoClientSettings {
     public static String requiredRole(ClientSettings settings) {
         String role = settings.getSetting(REQUIRED_ROLE);
         return StringUtils.trimToNull(role);
+    }
+
+    /**
+     * @return the account deletion notification URI of the client or {@code null} when none
+     */
+    public static String accountDeletionNotificationUri(ClientSettings settings) {
+        String uri = settings.getSetting(ACCOUNT_DELETION_NOTIFICATION_URI);
+        return StringUtils.trimToNull(uri);
+    }
+
+    /**
+     * Where the client is notified of a deleted account, {@code null} when it is not: it is gone, has no notification
+     * URI or is disabled (it no longer works with the Service). Used when queuing and again before every delivery, so
+     * a change of the client applies to notifications already queued.
+     */
+    public static String notificationUri(RegisteredClient client) {
+        if (client == null || isDisabled(client.getClientSettings())) {
+            return null;
+        }
+        return accountDeletionNotificationUri(client.getClientSettings());
     }
 
     public static boolean isDisabled(ClientSettings settings) {

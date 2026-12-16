@@ -14,8 +14,8 @@ import java.time.Duration;
 /**
  * Terms of service and privacy policy (public). The terms version shown is the one stored with each acceptance.
  * The contact address of the administrator and the names of the processors come from {@code sekanko.legal.*},
- * the periods (retention, grace period, token lifetimes) from the properties that enforce them, so the text cannot
- * drift from the behavior.
+ * the periods (retention, grace period, token lifetimes, backups) from the properties that enforce them, so the text
+ * cannot drift from the behavior.
  */
 @Controller
 @RequiredArgsConstructor
@@ -66,6 +66,8 @@ public class LegalViewController {
         model.addAttribute("verificationTokenTtl", DurationFormatter.format(verificationTokenTtl));
         model.addAttribute("passwordResetTokenTtl", DurationFormatter.format(passwordResetTokenTtl));
         model.addAttribute("refreshTokenTtl", DurationFormatter.format(tokenProperties.refreshTokenTtl()));
+        model.addAttribute("backupRetention", DurationFormatter.format(retention.backupRetention()));
+        model.addAttribute("clientNotificationMaxAge", DurationFormatter.format(retention.clientNotificationMaxAge()));
         model.addAttribute("unverifiedAccountDays", retention.verificationGracePeriod().plus(retention.unverifiedAccountTtl()).toDays());
     }
 }

@@ -8,7 +8,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.mail.MailSendException;
 import org.springframework.test.util.ReflectionTestUtils;
 import sekankodev.pl.sekankoauth.common.RetentionProperties;
 import sekankodev.pl.sekankoauth.user.event.AccountBlockedEvent;
@@ -16,17 +15,20 @@ import sekankodev.pl.sekankoauth.user.event.AccountDeletedEvent;
 import sekankodev.pl.sekankoauth.user.event.CredentialsChangedEvent;
 import sekankodev.pl.sekankoauth.user.event.DiscordLinkedEvent;
 import sekankodev.pl.sekankoauth.user.event.DiscordUnlinkedEvent;
+import sekankodev.pl.sekankoauth.user.event.PasskeyRegisteredEvent;
+import sekankodev.pl.sekankoauth.user.event.PasskeyRemovedEvent;
 import sekankodev.pl.sekankoauth.user.event.EmailChangedEvent;
 
 import java.time.Duration;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class AccountNotificationServiceTest {
@@ -43,12 +45,12 @@ class AccountNotificationServiceTest {
     @BeforeEach
     void setUp() {
         service = new AccountNotificationService(mailService,
-                RetentionProperties.of(Duration.ofDays(7), Duration.ofDays(30), Duration.ofDays(365)));
+                RetentionProperties.of(Duration.ofDays(7), Duration.ofDays(30), Duration.ofDays(365), Duration.ofDays(7), Duration.ofDays(14)));
         ReflectionTestUtils.setField(service, "contactEmail", "help@sekankodev.pl");
     }
 
     private void assertSent(String to) {
-        verify(mailService).sendText(eq(to), subject.capture(), text.capture());
+        verify(mailService).trySendText(eq(to), subject.capture(), text.capture());
         assertThat(subject.getValue()).startsWith("SekankoAuth: ");
         assertThat(text.getValue()).startsWith("Cześć Johnny,").contains("help@sekankodev.pl");
     }
@@ -80,8 +82,8 @@ class AccountNotificationServiceTest {
         }
 
         @Test
-        void swallowsMailFailure() {
-            doThrow(new MailSendException("smtp down")).when(mailService).sendText(anyString(), anyString(), anyString());
+        void carriesOnWhenTheMailFails() {
+            when(mailService.trySendText(anyString(), anyString(), anyString())).thenReturn(false);
 
             assertThatNoException().isThrownBy(
                     () -> service.onCredentialsChanged(new CredentialsChangedEvent("johnny", "j@x.pl", "Johnny", false)));
@@ -132,11 +134,44 @@ class AccountNotificationServiceTest {
     }
 
     @Nested
+    class OnPasskeyRegistered {
+
+        @Test
+        void notifiesAboutNewPasskeyWithItsLabel() {
+            service.onPasskeyRegistered(new PasskeyRegisteredEvent("johnny", "Telefon", "j@x.pl", "Johnny"));
+
+            assertSent("j@x.pl");
+            assertThat(subject.getValue()).contains("Dodano passkey");
+            assertThat(text.getValue()).contains("\"Telefon\"");
+        }
+
+        @Test
+        void sendsNothingWithoutVerifiedAddress() {
+            service.onPasskeyRegistered(new PasskeyRegisteredEvent("johnny", "Telefon", null, "Johnny"));
+
+            verifyNoInteractions(mailService);
+        }
+    }
+
+    @Nested
+    class OnPasskeyRemoved {
+
+        @Test
+        void notifiesAboutRemovedPasskeyWithItsLabel() {
+            service.onPasskeyRemoved(new PasskeyRemovedEvent("johnny", "Telefon", "j@x.pl", "Johnny"));
+
+            assertSent("j@x.pl");
+            assertThat(subject.getValue()).contains("Usunięto passkey");
+            assertThat(text.getValue()).contains("\"Telefon\"");
+        }
+    }
+
+    @Nested
     class OnAccountDeleted {
 
         @Test
         void notifiesAddressCapturedBeforeDeletion() {
-            service.onAccountDeleted(new AccountDeletedEvent("johnny", "j@x.pl", "Johnny"));
+            service.onAccountDeleted(new AccountDeletedEvent(UUID.randomUUID(), "johnny", "j@x.pl", "Johnny", null, null));
 
             assertSent("j@x.pl");
             assertThat(subject.getValue()).contains("usunięte");
@@ -144,16 +179,25 @@ class AccountNotificationServiceTest {
 
         @Test
         void saysSecurityLogEntriesAreKeptForTheRetentionPeriod() {
-            service.onAccountDeleted(new AccountDeletedEvent("johnny", "j@x.pl", "Johnny"));
+            service.onAccountDeleted(new AccountDeletedEvent(UUID.randomUUID(), "johnny", "j@x.pl", "Johnny", null, null));
 
-            verify(mailService).sendText(eq("j@x.pl"), anyString(), text.capture());
+            verify(mailService).trySendText(eq("j@x.pl"), anyString(), text.capture());
             assertThat(text.getValue()).contains("dziennika zdarzeń bezpieczeństwa").contains("365 dni")
                     .contains("polityką prywatności");
         }
 
         @Test
+        void tellsTheUserAboutDeletionByAdministratorWithReason() {
+            service.onAccountDeleted(new AccountDeletedEvent(UUID.randomUUID(), "johnny", "j@x.pl", "Johnny", "boss", "spam"));
+
+            assertSent("j@x.pl");
+            assertThat(text.getValue()).contains("usunięte przez administratora (przyczyna: spam)")
+                    .contains("aplikacje zostaną powiadomione").doesNotContain("boss");
+        }
+
+        @Test
         void sendsNothingWithoutAddress() {
-            service.onAccountDeleted(new AccountDeletedEvent("johnny", null, "Johnny"));
+            service.onAccountDeleted(new AccountDeletedEvent(UUID.randomUUID(), "johnny", null, "Johnny", null, null));
 
             verifyNoInteractions(mailService);
         }

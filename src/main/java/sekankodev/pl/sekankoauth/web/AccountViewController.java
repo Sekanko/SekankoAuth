@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.propertyeditors.StringTrimmerEditor;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -23,6 +24,7 @@ import sekankodev.pl.sekankoauth.discord.DiscordLinkRequest;
 import sekankodev.pl.sekankoauth.emailverification.EmailVerificationService;
 import sekankodev.pl.sekankoauth.emailverification.EmailVerificationService.EmailChangeResult;
 import sekankodev.pl.sekankoauth.emailverification.EmailVerificationService.ResendResult;
+import sekankodev.pl.sekankoauth.security.passkey.PasskeyService;
 import sekankodev.pl.sekankoauth.security.session.UserSessionService;
 import sekankodev.pl.sekankoauth.user.AccountDeletionService;
 import sekankodev.pl.sekankoauth.user.AccountDeletionService.DeletionResult;
@@ -40,7 +42,8 @@ import java.util.Locale;
 /**
  * Landing page for a logged-in user who did not come from a client application: e-mail verification,
  * e-mail and password change, linking Discord, deleting the account. Connected applications are revoked in
- * {@link AccountAppsController}, sessions in {@link AccountSessionsController}. Results are passed as flash attributes (Post/Redirect/Get), so refreshing
+ * {@link AccountAppsController}, sessions in {@link AccountSessionsController}, passkeys (administrators only) in
+ * {@link AccountPasskeysController}. Results are passed as flash attributes (Post/Redirect/Get), so refreshing
  * the page does not repeat the action; a form with errors is rendered directly, with the errors next to the fields.
  */
 @Controller
@@ -70,6 +73,7 @@ public class AccountViewController {
     private final AccountDeletionService accountDeletionService;
     private final ConnectedApps connectedApps;
     private final UserSessionService userSessionService;
+    private final PasskeyService passkeyService;
 
     @Value("${sekanko.admin.role}")
     private String adminRole;
@@ -227,8 +231,12 @@ public class AccountViewController {
      */
     private void fillModel(Authentication authentication, Model model, Locale locale) {
         AccountSummary account = userQueryService.getAccountSummary(authentication.getName());
-        model.addAttribute("isAdmin", authentication.getAuthorities().stream()
-                .anyMatch(authority -> adminRole.equals(authority.getAuthority())));
+        boolean admin = hasAuthority(authentication, adminRole);
+        model.addAttribute("isAdmin", admin);
+        if (admin) {
+            model.addAttribute("passkeys", passkeyService.list(authentication.getName()));
+            model.addAttribute("passkeyConfirmed", hasAuthority(authentication, FactorGrantedAuthority.WEBAUTHN_AUTHORITY));
+        }
         model.addAttribute("deletionPhrase", AccountDeletionService.CONFIRMATION_PHRASE);
         model.addAttribute("account", account);
         model.addAttribute("connectedApps", connectedApps.forLogin(authentication.getName(), locale));
@@ -245,5 +253,9 @@ public class AccountViewController {
         if (!model.containsAttribute(EMAIL_FORM)) {
             model.addAttribute(EMAIL_FORM, new ChangeEmailForm(null, null));
         }
+    }
+
+    private static boolean hasAuthority(Authentication authentication, String authority) {
+        return authentication.getAuthorities().stream().anyMatch(granted -> authority.equals(granted.getAuthority()));
     }
 }

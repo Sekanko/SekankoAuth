@@ -19,13 +19,17 @@ import sekankodev.pl.sekankoauth.user.UserRegistrationService;
 import sekankodev.pl.sekankoauth.user.dto.RegisterRequest;
 import sekankodev.pl.sekankoauth.user.exception.UserAlreadyExistsException;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
- * Seeds a test account and the sekanko-hub OAuth2 client for local development. sekanko-hub is a confidential
+ * Seeds a test account and the hoi4dle OAuth2 client for local development. hoi4dle is a confidential
  * first-party client: PKCE is required like for every client, but the consent page is skipped (the user does not
- * need to approve our own application). Settings added later (scopes, client settings, token
+ * need to approve our own application). Settings added later (scopes, URIs, client settings, token
  * settings) are applied to an existing client too.
+ * <p>
+ * The app is registered under both loopback names: Auth.js builds the redirect URI from the address the browser used,
+ * and {@code next dev} advertises localhost while other tools use 127.0.0.1.
  */
 @Slf4j
 @Component
@@ -36,9 +40,10 @@ import java.util.UUID;
 public class LocalDataInitializer implements CommandLineRunner {
     private static final String TEST_LOGIN = "sekanko";
     private static final String TEST_PASSWORD = "1234";
-    private static final String HUB_CLIENT_ID = "sekanko-hub";
-    private static final String HUB_CLIENT_SECRET = "hub-secret";
-    private static final String HUB_URL = "http://127.0.0.1:3000";
+    private static final String HOIDLE_CLIENT_ID = "hoi4dle";
+    private static final String HOIDLE_CLIENT_SECRET = "hoi4dle-secret";
+    private static final List<String> HOIDLE_URLS = List.of("http://127.0.0.1:3000", "http://localhost:3000");
+    private static final String HOIDLE_CALLBACK_PATH = "/api/auth/callback/sekanko";
 
     private final UserRegistrationService registrationService;
     private final SekankoUserRepository userRepository;
@@ -67,16 +72,16 @@ public class LocalDataInitializer implements CommandLineRunner {
     }
 
     private void initClient() {
-        RegisteredClient existing = registeredClientRepository.findByClientId(HUB_CLIENT_ID);
+        RegisteredClient existing = registeredClientRepository.findByClientId(HOIDLE_CLIENT_ID);
         if (existing == null) {
-            registeredClientRepository.save(hubClient());
-            log.info("OAuth2 client registered: {} / {}", HUB_CLIENT_ID, HUB_CLIENT_SECRET);
+            registeredClientRepository.save(hoidleClient());
+            log.info("OAuth2 client registered: {} / {}", HOIDLE_CLIENT_ID, HOIDLE_CLIENT_SECRET);
             return;
         }
         RegisteredClient updated = withCurrentSettings(RegisteredClient.from(existing)).build();
         if (!updated.equals(existing)) {
             registeredClientRepository.save(updated);
-            log.info("OAuth2 client {} updated: scopes, post-logout redirect URI, client and token settings", HUB_CLIENT_ID);
+            log.info("OAuth2 client {} updated: scopes, URIs, client and token settings", HOIDLE_CLIENT_ID);
         }
     }
 
@@ -89,19 +94,19 @@ public class LocalDataInitializer implements CommandLineRunner {
                 .scope(OidcScopes.OPENID)
                 .scope(OidcScopes.PROFILE)
                 .scope(OidcScopes.EMAIL)
-                .postLogoutRedirectUri(HUB_URL + "/")
+                .redirectUris(uris -> HOIDLE_URLS.forEach(url -> uris.add(url + HOIDLE_CALLBACK_PATH)))
+                .postLogoutRedirectUris(uris -> HOIDLE_URLS.forEach(url -> uris.add(url + "/")))
                 .clientSettings(SekankoClientSettings.newClient().requireAuthorizationConsent(false).build())
                 .tokenSettings(tokenProperties.toTokenSettings());
     }
 
-    private RegisteredClient hubClient() {
+    private RegisteredClient hoidleClient() {
         return withCurrentSettings(RegisteredClient.withId(UUID.randomUUID().toString())
-                .clientId(HUB_CLIENT_ID)
-                .clientSecret(passwordEncoder.encode(HUB_CLIENT_SECRET))
+                .clientId(HOIDLE_CLIENT_ID)
+                .clientSecret(passwordEncoder.encode(HOIDLE_CLIENT_SECRET))
                 .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
-                .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
-                .redirectUri(HUB_URL + "/login/oauth2/code/" + HUB_CLIENT_ID))
+                .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN))
                 .build();
     }
 }

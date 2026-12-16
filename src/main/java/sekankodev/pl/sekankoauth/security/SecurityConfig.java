@@ -8,9 +8,14 @@ import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AccountStatusUserDetailsChecker;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.authorization.AllRequiredFactorsAuthorizationManager;
+import org.springframework.security.authorization.AuthorityAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManagers;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.SessionManagementConfigurer;
+import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -19,7 +24,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.ExceptionTranslationFilter;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
+import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationFailureHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.logout.LogoutFilter;
@@ -27,6 +35,8 @@ import org.springframework.security.web.context.DelegatingSecurityContextReposit
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
+import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
@@ -35,9 +45,15 @@ import org.springframework.security.web.util.matcher.AndRequestMatcher;
 import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
+import org.springframework.security.web.webauthn.management.WebAuthnRelyingPartyOperations;
 import sekankodev.pl.sekankoauth.discord.DiscordLoginFailureHandler;
 import sekankodev.pl.sekankoauth.discord.DiscordLoginSuccessHandler;
 import sekankodev.pl.sekankoauth.discord.DiscordOAuth2Service;
+import sekankodev.pl.sekankoauth.security.passkey.PasskeyAuthenticationFilterPostProcessor;
+import sekankodev.pl.sekankoauth.security.passkey.PasskeyAuthenticationProvider;
+import sekankodev.pl.sekankoauth.security.passkey.PasskeyManagementAuthorizationManager;
+import sekankodev.pl.sekankoauth.security.passkey.PasskeyRegistrationGuardFilter;
+import sekankodev.pl.sekankoauth.security.passkey.PasskeyService;
 import sekankodev.pl.sekankoauth.security.ratelimit.LoginAttemptService;
 import sekankodev.pl.sekankoauth.security.ratelimit.LoginLockFilter;
 import sekankodev.pl.sekankoauth.security.ratelimit.RateLimitProperties;
@@ -46,6 +62,7 @@ import sekankodev.pl.sekankoauth.security.session.SessionDeviceFilter;
 import sekankodev.pl.sekankoauth.security.session.SessionDeviceRegistry;
 import sekankodev.pl.sekankoauth.user.UserQueryService;
 
+import java.time.Duration;
 import java.util.List;
 
 /**
@@ -61,7 +78,18 @@ public class SecurityConfig {
     @Value("${sekanko.admin.role}")
     private String adminRole;
 
+    /**
+     * How long a confirmed passkey counts for the admin panel and passkey management; then it is asked for again.
+     */
+    @Value("${sekanko.admin.passkey-factor-validity}")
+    private Duration passkeyFactorValidity;
+
     static final String LOGIN_PAGE = "/login";
+    /**
+     * Where an administrator without a confirmed passkey is sent (missing {@link FactorGrantedAuthority#WEBAUTHN_AUTHORITY}).
+     */
+    public static final String PASSKEY_PAGE = "/login/passkey";
+    private static final String ADMIN_PAGES = "/admin/**";
     private static final String REGISTER_PAGE = "/register";
     private static final String FORGOT_PASSWORD_PAGE = "/forgot-password";
     private static final String RESET_PASSWORD_PAGE = "/reset-password";
@@ -86,15 +114,35 @@ public class SecurityConfig {
             LoginAttemptService loginAttemptService,
             SessionRegistry sessionRegistry,
             SessionDeviceRegistry sessionDeviceRegistry,
-            UserQueryService userQueryService
+            UserQueryService userQueryService,
+            WebAuthnRelyingPartyOperations passkeyRelyingParty,
+            PasskeyService passkeyService,
+            CsrfTokenRepository csrfTokenRepository
     ) {
         AuthenticationFailureHandler loginFailureHandler = new SimpleUrlAuthenticationFailureHandler(LOGIN_PAGE + "?error");
         return http
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(PUBLIC_PATHS).permitAll()
-                        .requestMatchers("/admin/**").hasAuthority(adminRole)
+                        .requestMatchers(ADMIN_PAGES).access(adminWithPasskey(adminRole, passkeyFactorValidity))
+                        .requestMatchers("/webauthn/register/**", "/account/passkeys/**")
+                        .access(new PasskeyManagementAuthorizationManager<>(adminRole, passkeyFactorValidity, passkeyService))
                         .anyRequest().authenticated()
                 )
+                .csrf(csrf -> csrf.csrfTokenRepository(csrfTokenRepository))
+                .exceptionHandling(exceptions -> exceptions.defaultDeniedHandlerForMissingAuthority(
+                        new LoginUrlAuthenticationEntryPoint(PASSKEY_PAGE), FactorGrantedAuthority.WEBAUTHN_AUTHORITY))
+                .webAuthn(webAuthn -> webAuthn
+                        // the relying party (rpId, origin, name) is the bean of PasskeyConfig
+                        .disableDefaultRegistrationPage(true)
+                        .withObjectPostProcessor(new PasskeyAuthenticationFilterPostProcessor(
+                                new PasskeyAuthenticationProvider(passkeyRelyingParty, userQueryService),
+                                securityContextRepository, requestCache, csrfTokenRepository))
+                )
+                // the registration options endpoint of webAuthn() runs before the AuthorizationFilter; a fixed slot
+                // right after the ExceptionTranslationFilter is before it whatever the order of registration
+                .addFilterAfter(new PasskeyRegistrationGuardFilter(
+                                new PasskeyManagementAuthorizationManager<>(adminRole, passkeyFactorValidity, passkeyService)),
+                        ExceptionTranslationFilter.class)
                 .headers(SecurityHeaders::apply)
                 .requestCache(cache -> cache.requestCache(requestCache))
                 .securityContext(context -> context.securityContextRepository(securityContextRepository))
@@ -128,6 +176,20 @@ public class SecurityConfig {
                         .permitAll()
                 )
                 .build();
+    }
+
+    /**
+     * The admin panel needs the role and a passkey confirmed in this session (second factor) within
+     * {@code passkeyValidity}; an older confirmation sends the administrator to the passkey page again. The role is
+     * checked first, so a user without it gets 403 instead of the passkey page. Normal login, the account page and the
+     * OAuth2 endpoints stay single-factor.
+     */
+    static AuthorizationManager<RequestAuthorizationContext> adminWithPasskey(String adminRole, Duration passkeyValidity) {
+        return AuthorizationManagers.allOf(
+                AuthorityAuthorizationManager.hasAuthority(adminRole),
+                AllRequiredFactorsAuthorizationManager.<RequestAuthorizationContext>builder()
+                        .requireFactor(factor -> factor.webauthnAuthority().validDuration(passkeyValidity))
+                        .build());
     }
 
     /**
@@ -173,16 +235,28 @@ public class SecurityConfig {
     }
 
     /**
-     * Only the OAuth2 authorization request (sent by a client app, e.g. sekanko-hub) is worth returning to after login.
-     * Any other page visited before logging in (terms, a typo, a 404, ...) must not overwrite it -
+     * Only the OAuth2 authorization request (sent by a client app, e.g. Hoi4dle) and the pages of the admin panel
+     * (asked for before logging in or before confirming the passkey) are worth returning to after login.
+     * Any other page visited before logging in (terms, a typo, a 404, ...) must not overwrite them -
      * without a saved request the user lands on the default target ("/").
      */
     @Bean
     public RequestCache requestCache(AuthorizationServerSettings authorizationServerSettings) {
+        PathPatternRequestMatcher.Builder paths = PathPatternRequestMatcher.withDefaults();
         HttpSessionRequestCache requestCache = new HttpSessionRequestCache();
-        requestCache.setRequestMatcher(PathPatternRequestMatcher.withDefaults()
-                .matcher(HttpMethod.GET, authorizationServerSettings.getAuthorizationEndpoint()));
+        requestCache.setRequestMatcher(new OrRequestMatcher(
+                paths.matcher(HttpMethod.GET, authorizationServerSettings.getAuthorizationEndpoint()),
+                paths.matcher(HttpMethod.GET, ADMIN_PAGES)));
         return requestCache;
+    }
+
+    /**
+     * Spring Security's default CSRF token store, as a bean so the passkey step-up can rotate the token
+     * ({@link PasskeyAuthenticationFilterPostProcessor}) in the same store the CSRF filter reads.
+     */
+    @Bean
+    public CsrfTokenRepository csrfTokenRepository() {
+        return new HttpSessionCsrfTokenRepository();
     }
 
     /**

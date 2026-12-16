@@ -1,6 +1,7 @@
 package sekankodev.pl.sekankoauth.mail;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -43,58 +44,80 @@ class MailServiceTest {
         return message.getValue();
     }
 
-    @Test
-    void sendsPlainTextMessageFromConfiguredAddress() {
-        service.sendText("john@example.com", "Subject", "Body");
+    @Nested
+    class SendText {
 
-        SimpleMailMessage sent = sentMessage();
-        assertThat(sent.getFrom()).isEqualTo(FROM);
-        assertThat(sent.getTo()).containsExactly("john@example.com");
-        assertThat(sent.getSubject()).isEqualTo("Subject");
-        assertThat(sent.getText()).isEqualTo("Body");
-        assertThat(sent.getCc()).isNull();
-        assertThat(sent.getBcc()).isNull();
+        @Test
+        void sendsPlainTextMessageFromConfiguredAddress() {
+            service.sendText("john@example.com", "Subject", "Body");
+
+            SimpleMailMessage sent = sentMessage();
+            assertThat(sent.getFrom()).isEqualTo(FROM);
+            assertThat(sent.getTo()).containsExactly("john@example.com");
+            assertThat(sent.getSubject()).isEqualTo("Subject");
+            assertThat(sent.getText()).isEqualTo("Body");
+            assertThat(sent.getCc()).isNull();
+            assertThat(sent.getBcc()).isNull();
+        }
+
+        @Test
+        void keepsPolishCharactersAndLineBreaks() {
+            String text = "Cześć Żaneta,\n\nzażółć gęślą jaźń\n";
+
+            service.sendText("zaneta@example.com", "Potwierdź adres e-mail", text);
+
+            SimpleMailMessage sent = sentMessage();
+            assertThat(sent.getSubject()).isEqualTo("Potwierdź adres e-mail");
+            assertThat(sent.getText()).isEqualTo(text);
+        }
+
+        @Test
+        void sendsExactlyOneMessagePerCall() {
+            service.sendText("a@example.com", "s", "t");
+            service.sendText("b@example.com", "s", "t");
+
+            verify(mailSender, times(2)).send(message.capture());
+            assertThat(message.getAllValues())
+                    .extracting(m -> m.getTo()[0])
+                    .containsExactly("a@example.com", "b@example.com");
+        }
+
+        @Test
+        void passesNullValuesToTheSender() {
+            // no validation here - the caller (EmailVerificationService) always passes a stored, normalized address
+            service.sendText(null, null, null);
+
+            SimpleMailMessage sent = sentMessage();
+            assertThat(sent.getTo()).containsExactly((String) null);
+            assertThat(sent.getSubject()).isNull();
+            assertThat(sent.getText()).isNull();
+        }
+
+        @Test
+        void propagatesMailException() {
+            // EmailVerificationService relies on this to revoke the token
+            MailSendException smtpDown = new MailSendException("SMTP down");
+            doThrow(smtpDown).when(mailSender).send(any(SimpleMailMessage.class));
+
+            assertThatThrownBy(() -> service.sendText("john@example.com", "s", "t")).isSameAs(smtpDown);
+        }
     }
 
-    @Test
-    void keepsPolishCharactersAndLineBreaks() {
-        String text = "Cześć Żaneta,\n\nzażółć gęślą jaźń\n";
+    @Nested
+    class TrySendText {
 
-        service.sendText("zaneta@example.com", "Potwierdź adres e-mail", text);
+        @Test
+        void sendsAndReportsSuccess() {
+            assertThat(service.trySendText("john@example.com", "s", "t")).isTrue();
 
-        SimpleMailMessage sent = sentMessage();
-        assertThat(sent.getSubject()).isEqualTo("Potwierdź adres e-mail");
-        assertThat(sent.getText()).isEqualTo(text);
-    }
+            assertThat(sentMessage().getTo()).containsExactly("john@example.com");
+        }
 
-    @Test
-    void sendsExactlyOneMessagePerCall() {
-        service.sendText("a@example.com", "s", "t");
-        service.sendText("b@example.com", "s", "t");
+        @Test
+        void swallowsMailExceptionAndReportsFailure() {
+            doThrow(new MailSendException("550 rejected: john@example.com")).when(mailSender).send(any(SimpleMailMessage.class));
 
-        verify(mailSender, times(2)).send(message.capture());
-        assertThat(message.getAllValues())
-                .extracting(m -> m.getTo()[0])
-                .containsExactly("a@example.com", "b@example.com");
-    }
-
-    @Test
-    void passesNullValuesToTheSender() {
-        // no validation here - the caller (EmailVerificationService) always passes a stored, normalized address
-        service.sendText(null, null, null);
-
-        SimpleMailMessage sent = sentMessage();
-        assertThat(sent.getTo()).containsExactly((String) null);
-        assertThat(sent.getSubject()).isNull();
-        assertThat(sent.getText()).isNull();
-    }
-
-    @Test
-    void propagatesMailException() {
-        // EmailVerificationService relies on this to revoke the token
-        MailSendException smtpDown = new MailSendException("SMTP down");
-        doThrow(smtpDown).when(mailSender).send(any(SimpleMailMessage.class));
-
-        assertThatThrownBy(() -> service.sendText("john@example.com", "s", "t")).isSameAs(smtpDown);
+            assertThat(service.trySendText("john@example.com", "s", "t")).isFalse();
+        }
     }
 }

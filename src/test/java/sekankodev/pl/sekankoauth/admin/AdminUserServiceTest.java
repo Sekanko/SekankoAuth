@@ -15,7 +15,9 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.test.util.ReflectionTestUtils;
 import sekankodev.pl.sekankoauth.admin.AdminUserService.BlockResult;
+import sekankodev.pl.sekankoauth.admin.AdminUserService.DeleteResult;
 import sekankodev.pl.sekankoauth.role.Role;
+import sekankodev.pl.sekankoauth.user.AccountDeletionService;
 import sekankodev.pl.sekankoauth.user.SekankoUser;
 import sekankodev.pl.sekankoauth.user.SekankoUserRepository;
 import sekankodev.pl.sekankoauth.user.event.AccountBlockedEvent;
@@ -42,6 +44,8 @@ class AdminUserServiceTest {
     private SekankoUserRepository userRepo;
     @Mock
     private ApplicationEventPublisher eventPublisher;
+    @Mock
+    private AccountDeletionService accountDeletionService;
 
     @InjectMocks
     private AdminUserService service;
@@ -219,6 +223,69 @@ class AdminUserServiceTest {
             when(userRepo.findById(USER_ID)).thenReturn(Optional.empty());
 
             assertThat(service.unblock(USER_ID, "root")).isEqualTo(BlockResult.NOT_FOUND);
+        }
+    }
+
+    @Nested
+    class Delete {
+
+        @Test
+        void deletesThroughTheSharedDeletionWithAdministratorAndTrimmedReason() {
+            SekankoUser user = user();
+            when(userRepo.findById(USER_ID)).thenReturn(Optional.of(user));
+
+            assertThat(service.delete(USER_ID, "boss", " johnny ", "  spam  ")).isEqualTo(DeleteResult.DELETED);
+
+            verify(accountDeletionService).delete(user, "boss", "spam");
+        }
+
+        @ParameterizedTest
+        @NullAndEmptySource
+        @ValueSource(strings = "   ")
+        void reasonIsOptional(String reason) {
+            SekankoUser user = user();
+            when(userRepo.findById(USER_ID)).thenReturn(Optional.of(user));
+
+            assertThat(service.delete(USER_ID, "boss", "johnny", reason)).isEqualTo(DeleteResult.DELETED);
+
+            verify(accountDeletionService).delete(user, "boss", null);
+        }
+
+        @ParameterizedTest
+        @NullAndEmptySource
+        @ValueSource(strings = {"Johnny", "johnn", "someone"})
+        void refusesWithoutTheExactLogin(String confirmation) {
+            when(userRepo.findById(USER_ID)).thenReturn(Optional.of(user()));
+
+            assertThat(service.delete(USER_ID, "boss", confirmation, null)).isEqualTo(DeleteResult.WRONG_CONFIRMATION);
+
+            verifyNoInteractions(accountDeletionService);
+        }
+
+        @Test
+        void refusesOwnAccount() {
+            when(userRepo.findById(USER_ID)).thenReturn(Optional.of(user()));
+
+            assertThat(service.delete(USER_ID, "Johnny", "johnny", null)).isEqualTo(DeleteResult.OWN_ACCOUNT);
+
+            verifyNoInteractions(accountDeletionService);
+        }
+
+        @Test
+        void refusesTooLongReason() {
+            assertThat(service.delete(USER_ID, "boss", "johnny", "x".repeat(AdminUserService.MAX_REASON_LENGTH + 1)))
+                    .isEqualTo(DeleteResult.REASON_TOO_LONG);
+
+            verifyNoInteractions(userRepo, accountDeletionService);
+        }
+
+        @Test
+        void reportsUnknownAccount() {
+            when(userRepo.findById(USER_ID)).thenReturn(Optional.empty());
+
+            assertThat(service.delete(USER_ID, "boss", "johnny", null)).isEqualTo(DeleteResult.NOT_FOUND);
+
+            verifyNoInteractions(accountDeletionService);
         }
     }
 }

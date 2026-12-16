@@ -10,7 +10,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
@@ -24,6 +23,7 @@ import sekankodev.pl.sekankoauth.admin.AdminClientService.Status;
 import sekankodev.pl.sekankoauth.admin.dto.AdminClientForm;
 import sekankodev.pl.sekankoauth.admin.dto.AdminClientRow;
 import sekankodev.pl.sekankoauth.authserver.TokenProperties;
+import sekankodev.pl.sekankoauth.authserver.client.RegisteredClientQueries;
 import sekankodev.pl.sekankoauth.authserver.client.SekankoClientSettings;
 import sekankodev.pl.sekankoauth.role.Role;
 import sekankodev.pl.sekankoauth.role.RoleRepository;
@@ -38,7 +38,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -48,7 +48,7 @@ class AdminClientServiceTest {
     @Mock
     private RegisteredClientRepository clientRepository;
     @Mock
-    private JdbcTemplate jdbcTemplate;
+    private RegisteredClientQueries clientQueries;
     @Mock
     private SekankoUserRepository userRepo;
     @Mock
@@ -62,13 +62,13 @@ class AdminClientServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AdminClientService(clientRepository, jdbcTemplate, userRepo, roleRepo, passwordEncoder,
+        service = new AdminClientService(clientRepository, clientQueries, userRepo, roleRepo, passwordEncoder,
                 new TokenProperties(Duration.ofMinutes(15), Duration.ofDays(30), Duration.ofMinutes(5)), eventPublisher);
     }
 
     private static AdminClientForm form(String clientId, boolean confidential) {
         return new AdminClientForm(clientId, "Moja aplikacja", confidential, "https://app.example.com/callback\n",
-                "https://app.example.com/", true, false, "", true, "", false);
+                "https://app.example.com/", "", true, false, "", true, "", false);
     }
 
     private static RegisteredClient existingClient(String secret) {
@@ -97,13 +97,12 @@ class AdminClientServiceTest {
     }
 
     /**
-     * What {@code allClients()} reads: the ids from the table, each client from the repository.
+     * The clients in the database: listed by {@link RegisteredClientQueries}, each one also found by its id.
      */
     private void stubClientsInDb(RegisteredClient... clients) {
-        when(jdbcTemplate.queryForList(anyString(), eq(String.class)))
-                .thenReturn(java.util.Arrays.stream(clients).map(RegisteredClient::getClientId).toList());
+        when(clientQueries.findAll()).thenReturn(List.of(clients));
         for (RegisteredClient client : clients) {
-            when(clientRepository.findByClientId(client.getClientId())).thenReturn(client);
+            lenient().when(clientRepository.findByClientId(client.getClientId())).thenReturn(client);
         }
     }
 
@@ -151,9 +150,9 @@ class AdminClientServiceTest {
         }
 
         @Test
-        void storesCustomScopesRoleAndDisabledFlag() {
+        void storesCustomScopesRoleNotificationUriAndDisabledFlag() {
             when(roleRepo.findByName("ROLE_ADMIN")).thenReturn(Optional.of(new Role()));
-            AdminClientForm form = new AdminClientForm("my-app", "App", false, "http://localhost:3000/cb", "",
+            AdminClientForm form = new AdminClientForm("my-app", "App", false, "http://localhost:3000/cb", "", " https://app.example.com/events ",
                     false, true, "hub.read, hub.write\nbilling.view", false, "ROLE_ADMIN", true);
 
             service.create(form, "root");
@@ -162,6 +161,8 @@ class AdminClientServiceTest {
             assertThat(saved.getScopes()).containsExactlyInAnyOrder("openid", "email", "hub.read", "hub.write", "billing.view");
             assertThat(saved.getClientSettings().isRequireAuthorizationConsent()).isFalse();
             assertThat(SekankoClientSettings.requiredRole(saved.getClientSettings())).isEqualTo("ROLE_ADMIN");
+            assertThat(SekankoClientSettings.accountDeletionNotificationUri(saved.getClientSettings()))
+                    .isEqualTo("https://app.example.com/events");
             assertThat(SekankoClientSettings.isDisabled(saved.getClientSettings())).isTrue();
         }
 
@@ -233,7 +234,7 @@ class AdminClientServiceTest {
         @Test
         void rejectsCustomScopeWhoseResourceIsAnotherClientsId() {
             stubClientsInDb(clientWithScopes("hub", "openid"));
-            AdminClientForm form = new AdminClientForm("my-app", "App", true, "https://a.example.com/cb", "", true, true,
+            AdminClientForm form = new AdminClientForm("my-app", "App", true, "https://a.example.com/cb", "", "", true, true,
                     "hub.read", true, "", false);
 
             assertThat(service.validate(form, null))
@@ -243,7 +244,7 @@ class AdminClientServiceTest {
         @Test
         void allowsCustomScopeWhoseResourceIsTheClientsOwnIdWhenEditing() {
             stubClientsInDb(clientWithScopes("my-app", "openid"));
-            AdminClientForm form = new AdminClientForm(null, "App", true, "https://a.example.com/cb", "", true, true,
+            AdminClientForm form = new AdminClientForm(null, "App", true, "https://a.example.com/cb", "", "", true, true,
                     "my-app.read", true, "", false);
 
             assertThat(service.validate(form, "my-app")).isEmpty();
@@ -252,7 +253,7 @@ class AdminClientServiceTest {
         @Test
         void rejectsCustomScopeWhoseResourceIsAnotherClientsIdWhenEditing() {
             stubClientsInDb(clientWithScopes("my-app", "openid"), clientWithScopes("hub", "openid"));
-            AdminClientForm form = new AdminClientForm(null, "App", true, "https://a.example.com/cb", "", true, true,
+            AdminClientForm form = new AdminClientForm(null, "App", true, "https://a.example.com/cb", "", "", true, true,
                     "hub.read", true, "", false);
 
             assertThat(service.validate(form, "my-app"))
@@ -261,7 +262,7 @@ class AdminClientServiceTest {
 
         @Test
         void allowsCustomScopeWhoseResourceIsTheNewClientsOwnId() {
-            AdminClientForm form = new AdminClientForm("my-app", "App", true, "https://a.example.com/cb", "", true, true,
+            AdminClientForm form = new AdminClientForm("my-app", "App", true, "https://a.example.com/cb", "", "", true, true,
                     "my-app.read", true, "", false);
 
             assertThat(service.validate(form, null)).isEmpty();
@@ -270,7 +271,7 @@ class AdminClientServiceTest {
         @Test
         void allowsSeveralClientsToShareAResource() {
             stubClientsInDb(clientWithScopes("other-app", "openid", "hub.read"));
-            AdminClientForm form = new AdminClientForm("my-app", "App", true, "https://a.example.com/cb", "", true, true,
+            AdminClientForm form = new AdminClientForm("my-app", "App", true, "https://a.example.com/cb", "", "", true, true,
                     "hub.write", true, "", false);
 
             assertThat(service.validate(form, null)).isEmpty();
@@ -283,14 +284,14 @@ class AdminClientServiceTest {
 
         @Test
         void requiresName() {
-            AdminClientForm form = new AdminClientForm("my-app", "  ", true, "https://a.example.com/cb", "", true, true, "", true, "", false);
+            AdminClientForm form = new AdminClientForm("my-app", "  ", true, "https://a.example.com/cb", "", "", true, true, "", true, "", false);
 
             assertThat(service.validate(form, null)).containsExactly(new FieldProblem("clientName", "admin.clients.error.clientName"));
         }
 
         @Test
         void requiresAtLeastOneRedirectUri() {
-            AdminClientForm form = new AdminClientForm("my-app", "App", true, " \n ", "", true, true, "", true, "", false);
+            AdminClientForm form = new AdminClientForm("my-app", "App", true, " \n ", "", "", true, true, "", true, "", false);
 
             assertThat(service.validate(form, null))
                     .containsExactly(new FieldProblem("redirectUris", "admin.clients.error.redirectUrisRequired"));
@@ -299,7 +300,7 @@ class AdminClientServiceTest {
         @Test
         void rejectsBadRedirectAndPostLogoutUris() {
             AdminClientForm form = new AdminClientForm("my-app", "App", true, "https://a.example.com/cb\nhttp://evil.example.com/cb",
-                    "/relative", true, true, "", true, "", false);
+                    "/relative", "", true, true, "", true, "", false);
 
             assertThat(service.validate(form, null)).containsExactly(
                     new FieldProblem("redirectUris", "admin.clients.error.uri"),
@@ -308,16 +309,36 @@ class AdminClientServiceTest {
 
         @Test
         void rejectsBadCustomScopes() {
-            AdminClientForm form = new AdminClientForm("my-app", "App", true, "https://a.example.com/cb", "", true, true,
+            AdminClientForm form = new AdminClientForm("my-app", "App", true, "https://a.example.com/cb", "", "", true, true,
                     "hub.read nodot Hub.Read", true, "", false);
 
             assertThat(service.validate(form, null)).containsExactly(new FieldProblem("customScopes", "admin.clients.error.scope"));
         }
 
+        @ParameterizedTest
+        @ValueSource(strings = {"http://app.example.com/events", "/events", "https://app.example.com/events#x",
+                "https://user@app.example.com/events"})
+        void rejectsBadNotificationUri(String uri) {
+            AdminClientForm form = form("my-app", true);
+            form.setAccountDeletionNotificationUri(uri);
+
+            assertThat(service.validate(form, null))
+                    .containsExactly(new FieldProblem("accountDeletionNotificationUri", "admin.clients.error.notificationUri"));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"https://app.example.com/events", "http://localhost:3000/api/events", " "})
+        void acceptsHttpsLocalHttpOrNoNotificationUri(String uri) {
+            AdminClientForm form = form("my-app", true);
+            form.setAccountDeletionNotificationUri(uri);
+
+            assertThat(service.validate(form, null)).isEmpty();
+        }
+
         @Test
         void rejectsUnknownRole() {
             when(roleRepo.findByName("ROLE_NOPE")).thenReturn(Optional.empty());
-            AdminClientForm form = new AdminClientForm("my-app", "App", true, "https://a.example.com/cb", "", true, true, "", true,
+            AdminClientForm form = new AdminClientForm("my-app", "App", true, "https://a.example.com/cb", "", "", true, true, "", true,
                     "ROLE_NOPE", false);
 
             assertThat(service.validate(form, null)).containsExactly(new FieldProblem("requiredRole", "admin.clients.error.role"));
@@ -382,6 +403,20 @@ class AdminClientServiceTest {
         }
 
         @Test
+        void removesNotificationUriWhenFormIsEmpty() {
+            RegisteredClient existing = RegisteredClient.from(existingClient(null))
+                    .clientSettings(SekankoClientSettings.newClient()
+                            .setting(SekankoClientSettings.ACCOUNT_DELETION_NOTIFICATION_URI, "https://old.example.com/events").build())
+                    .build();
+            when(clientRepository.findByClientId("my-app")).thenReturn(existing);
+
+            service.update("my-app", form(null, false), "root");
+
+            assertThat(savedClient().getClientSettings().getSettings())
+                    .doesNotContainKey(SekankoClientSettings.ACCOUNT_DELETION_NOTIFICATION_URI);
+        }
+
+        @Test
         void reportsUnknownClient() {
             when(clientRepository.findByClientId("nope")).thenReturn(null);
 
@@ -393,7 +428,7 @@ class AdminClientServiceTest {
         @Test
         void savesNothingWhenInvalid() {
             when(clientRepository.findByClientId("my-app")).thenReturn(existingClient(null));
-            AdminClientForm form = new AdminClientForm(null, "", false, "https://a.example.com/cb", "", true, true, "", true, "", false);
+            AdminClientForm form = new AdminClientForm(null, "", false, "https://a.example.com/cb", "", "", true, true, "", true, "", false);
 
             SaveResult result = service.update("my-app", form, "root");
 
@@ -465,12 +500,14 @@ class AdminClientServiceTest {
 
         @Test
         void describesEveryClient() {
-            when(jdbcTemplate.queryForList(anyString(), eq(String.class))).thenReturn(List.of("my-app", "gone"));
-            when(clientRepository.findByClientId("my-app")).thenReturn(existingClient("{enc}secret"));
-            when(clientRepository.findByClientId("gone")).thenReturn(null);
+            when(clientQueries.findAll()).thenReturn(List.of(RegisteredClient.from(existingClient("{enc}secret"))
+                    .clientSettings(SekankoClientSettings.newClient()
+                            .setting(SekankoClientSettings.ACCOUNT_DELETION_NOTIFICATION_URI, "https://old.example.com/events").build())
+                    .build()));
 
             assertThat(service.list()).containsExactly(
-                    new AdminClientRow("my-app", "Stara nazwa", true, false, Set.of("openid"), null));
+                    new AdminClientRow("my-app", "Stara nazwa", true, false, Set.of("openid"), null,
+                            "https://old.example.com/events"));
         }
     }
 
@@ -483,12 +520,13 @@ class AdminClientServiceTest {
                     .scope("profile").scope("hub.read")
                     .postLogoutRedirectUri("https://old.example.com/")
                     .clientSettings(SekankoClientSettings.newClient().requireAuthorizationConsent(false)
-                            .setting(SekankoClientSettings.REQUIRED_ROLE, "ROLE_ADMIN").build())
+                            .setting(SekankoClientSettings.REQUIRED_ROLE, "ROLE_ADMIN")
+                            .setting(SekankoClientSettings.ACCOUNT_DELETION_NOTIFICATION_URI, "https://old.example.com/events").build())
                     .build();
             when(clientRepository.findByClientId("my-app")).thenReturn(client);
 
             assertThat(service.find("my-app")).contains(new AdminClientForm("my-app", "Stara nazwa", true,
-                    "https://old.example.com/cb", "https://old.example.com/", true, false, "hub.read", false, "ROLE_ADMIN", false));
+                    "https://old.example.com/cb", "https://old.example.com/", "https://old.example.com/events", true, false, "hub.read", false, "ROLE_ADMIN", false));
         }
 
         @Test

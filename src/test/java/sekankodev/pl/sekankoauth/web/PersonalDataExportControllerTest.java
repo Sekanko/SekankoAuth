@@ -47,7 +47,7 @@ class PersonalDataExportControllerTest {
                 new PersonalDataExport.Account(UUID.fromString("11111111-1111-1111-1111-111111111111"), "johnny", "johnny_b",
                         "john@example.com", true, null, null, null, null, true, null, null,
                         Instant.parse("2026-01-01T10:00:00Z"), "2026-12-15", Instant.parse("2026-01-01T10:00:00Z")),
-                Set.of("ROLE_USER"), List.of(), List.of());
+                Set.of("ROLE_USER"), List.of(), List.of(), List.of());
     }
 
     @Nested

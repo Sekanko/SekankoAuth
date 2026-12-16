@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import sekankodev.pl.sekankoauth.user.dto.EmailRecipient;
 
 import java.time.Instant;
 import java.util.List;
@@ -116,4 +117,21 @@ public interface SekankoUserRepository extends JpaRepository<SekankoUser, UUID> 
               AND u.createdAt < :createdBefore
             """)
     List<SekankoUser> findUnverifiedCreatedBefore(@Param("createdBefore") Instant createdBefore);
+
+    /**
+     * Accounts with a confirmed e-mail address (blocked ones included): the recipients of service messages.
+     */
+    @Query("SELECT COUNT(u) FROM SekankoUser u WHERE u.email IS NOT NULL AND u.emailVerified = true")
+    long countWithVerifiedEmail();
+
+    /**
+     * The next page of {@link #countWithVerifiedEmail() accounts with a confirmed address} after {@code afterId}, by id,
+     * so pages stay stable while accounts are added or deleted.
+     */
+    @Query("""
+            SELECT new sekankodev.pl.sekankoauth.user.dto.EmailRecipient(u.id, u.email) FROM SekankoUser u
+            WHERE u.email IS NOT NULL AND u.emailVerified = true AND u.id > :afterId
+            ORDER BY u.id
+            """)
+    List<EmailRecipient> findVerifiedEmailsAfter(@Param("afterId") UUID afterId, Pageable page);
 }

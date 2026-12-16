@@ -37,7 +37,8 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class LocalDataInitializerTest {
-    private static final String HUB = "sekanko-hub";
+    private static final String HOIDLE = "hoi4dle";
+    private static final String CALLBACK = "/api/auth/callback/sekanko";
 
     @Mock
     private UserRegistrationService registrationService;
@@ -57,13 +58,13 @@ class LocalDataInitializerTest {
     @Captor
     private ArgumentCaptor<RegisteredClient> savedClient;
 
-    private static RegisteredClient.Builder hubClient(String... scopes) {
+    private static RegisteredClient.Builder hoidleClient(String... scopes) {
         RegisteredClient.Builder builder = RegisteredClient.withId("existing-id")
-                .clientId(HUB)
+                .clientId(HOIDLE)
                 .clientSecret("{bcrypt}existing")
                 .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
-                .redirectUri("http://127.0.0.1:3000/login/oauth2/code/" + HUB);
+                .redirectUri("http://127.0.0.1:3000" + CALLBACK);
         for (String scope : scopes) {
             builder.scope(scope);
         }
@@ -78,12 +79,14 @@ class LocalDataInitializerTest {
     }
 
     private void stubClientUpToDate() {
-        RegisteredClient upToDate = hubClient(OidcScopes.OPENID, OidcScopes.PROFILE, OidcScopes.EMAIL)
+        RegisteredClient upToDate = hoidleClient(OidcScopes.OPENID, OidcScopes.PROFILE, OidcScopes.EMAIL)
+                .redirectUri("http://localhost:3000" + CALLBACK)
                 .postLogoutRedirectUri("http://127.0.0.1:3000/")
+                .postLogoutRedirectUri("http://localhost:3000/")
                 .clientSettings(SekankoClientSettings.newClient().requireAuthorizationConsent(false).build())
                 .tokenSettings(tokenProperties.toTokenSettings())
                 .build();
-        when(registeredClientRepository.findByClientId(HUB)).thenReturn(upToDate);
+        when(registeredClientRepository.findByClientId(HOIDLE)).thenReturn(upToDate);
     }
 
     @Test
@@ -120,7 +123,7 @@ class LocalDataInitializerTest {
         assertThatNoException().isThrownBy(() -> initializer.run());
 
         // the client is still initialized
-        verify(registeredClientRepository).findByClientId(HUB);
+        verify(registeredClientRepository).findByClientId(HOIDLE);
     }
 
     @Test
@@ -134,22 +137,26 @@ class LocalDataInitializerTest {
     }
 
     @Test
-    void registersHubClientWhenMissing() {
+    void registersHoidleClientWhenMissing() {
         stubUserExists();
-        when(registeredClientRepository.findByClientId(HUB)).thenReturn(null);
-        when(passwordEncoder.encode("hub-secret")).thenReturn("{bcrypt}hashed-secret");
+        when(registeredClientRepository.findByClientId(HOIDLE)).thenReturn(null);
+        when(passwordEncoder.encode("hoi4dle-secret")).thenReturn("{bcrypt}hashed-secret");
 
         initializer.run();
 
         verify(registeredClientRepository).save(savedClient.capture());
         RegisteredClient client = savedClient.getValue();
-        assertThat(client.getClientId()).isEqualTo(HUB);
+        assertThat(client.getClientId()).isEqualTo(HOIDLE);
         assertThat(client.getId()).isNotBlank();
         assertThat(client.getClientSecret()).isEqualTo("{bcrypt}hashed-secret");
         assertThat(client.getClientAuthenticationMethods()).containsExactly(ClientAuthenticationMethod.CLIENT_SECRET_BASIC);
         assertThat(client.getAuthorizationGrantTypes())
                 .containsExactlyInAnyOrder(AuthorizationGrantType.AUTHORIZATION_CODE, AuthorizationGrantType.REFRESH_TOKEN);
-        assertThat(client.getRedirectUris()).containsExactly("http://127.0.0.1:3000/login/oauth2/code/sekanko-hub");
+        // Auth.js builds the redirect URI from the address the browser used, so both loopback names are registered
+        assertThat(client.getRedirectUris()).containsExactlyInAnyOrder(
+                "http://127.0.0.1:3000/api/auth/callback/sekanko", "http://localhost:3000/api/auth/callback/sekanko");
+        assertThat(client.getPostLogoutRedirectUris()).containsExactlyInAnyOrder(
+                "http://127.0.0.1:3000/", "http://localhost:3000/");
         assertThat(client.getScopes()).containsExactlyInAnyOrder(OidcScopes.OPENID, OidcScopes.PROFILE, OidcScopes.EMAIL);
         // first-party client: no consent page, but PKCE like everywhere
         assertThat(client.getClientSettings().isRequireAuthorizationConsent()).isFalse();
@@ -157,20 +164,21 @@ class LocalDataInitializerTest {
     }
 
     @Test
-    void addsEmailScopeToOlderClient() {
+    void addsMissingScopesAndUrisToOlderClient() {
         stubUserExists();
-        RegisteredClient older = hubClient(OidcScopes.OPENID, OidcScopes.PROFILE).build();
-        when(registeredClientRepository.findByClientId(HUB)).thenReturn(older);
+        RegisteredClient older = hoidleClient(OidcScopes.OPENID, OidcScopes.PROFILE).build();
+        when(registeredClientRepository.findByClientId(HOIDLE)).thenReturn(older);
 
         initializer.run();
 
         verify(registeredClientRepository).save(savedClient.capture());
         RegisteredClient updated = savedClient.getValue();
         assertThat(updated.getScopes()).containsExactlyInAnyOrder(OidcScopes.OPENID, OidcScopes.PROFILE, OidcScopes.EMAIL);
+        assertThat(updated.getRedirectUris()).containsExactlyInAnyOrder(
+                "http://127.0.0.1:3000/api/auth/callback/sekanko", "http://localhost:3000/api/auth/callback/sekanko");
         // everything else is kept - in particular the id (update, not a second client) and the secret
         assertThat(updated.getId()).isEqualTo("existing-id");
         assertThat(updated.getClientSecret()).isEqualTo("{bcrypt}existing");
-        assertThat(updated.getRedirectUris()).isEqualTo(older.getRedirectUris());
         assertThat(updated.getClientSettings().isRequireProofKey()).isTrue();
         verify(passwordEncoder, never()).encode(anyString());
     }

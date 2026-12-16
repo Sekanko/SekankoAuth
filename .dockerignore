@@ -9,3 +9,9 @@ erd
 **/*.p12
 **/.env*
 TODO.md
+# prod data and deployment files are not part of the image
+backups/
+secrets/
+deploy/
+docs/
+.github/

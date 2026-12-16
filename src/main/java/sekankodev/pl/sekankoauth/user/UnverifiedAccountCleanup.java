@@ -45,7 +45,9 @@ public class UnverifiedAccountCleanup {
         List<SekankoUser> accounts = userRepo.findUnverifiedCreatedBefore(createdBefore);
         for (SekankoUser account : accounts) {
             userRepo.delete(account);
-            eventPublisher.publishEvent(new AccountDeletedEvent(account.getLogin(), account.verifiedEmail(), account.getDisplayName()));
+            eventPublisher.publishEvent(new AccountDeletedEvent(account.getId(), account.getLogin(), account.verifiedEmail(), account.getDisplayName(), null, null));
+            // like AccountDeletionService: the server log lists every deleted account (restoring a backup repeats them)
+            log.info("Account {} '{}' deleted: e-mail address unconfirmed", account.getId(), account.getLogin());
         }
         if (!accounts.isEmpty()) {
             log.info("Deleted {} accounts with an e-mail address unconfirmed since before {}", accounts.size(), createdBefore);

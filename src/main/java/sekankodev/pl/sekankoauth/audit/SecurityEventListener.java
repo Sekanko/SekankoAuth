@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 import sekankodev.pl.sekankoauth.admin.OAuthClientChangedEvent;
+import sekankodev.pl.sekankoauth.announcement.AnnouncementQueuedEvent;
 import sekankodev.pl.sekankoauth.authserver.ClientAccessRevokedEvent;
 import sekankodev.pl.sekankoauth.common.util.EmailMasker;
 import sekankodev.pl.sekankoauth.user.event.AccountBlockedEvent;
@@ -15,6 +16,8 @@ import sekankodev.pl.sekankoauth.user.event.DiscordLinkedEvent;
 import sekankodev.pl.sekankoauth.user.event.DiscordUnlinkedEvent;
 import sekankodev.pl.sekankoauth.user.event.EmailChangeRequestedEvent;
 import sekankodev.pl.sekankoauth.user.event.EmailChangedEvent;
+import sekankodev.pl.sekankoauth.user.event.PasskeyRegisteredEvent;
+import sekankodev.pl.sekankoauth.user.event.PasskeyRemovedEvent;
 import sekankodev.pl.sekankoauth.user.event.PasswordInvalidatedEvent;
 import sekankodev.pl.sekankoauth.user.event.PersonalDataExportedEvent;
 import sekankodev.pl.sekankoauth.user.event.RoleGrantedEvent;
@@ -27,7 +30,7 @@ import sekankodev.pl.sekankoauth.user.event.TermsAcceptedEvent;
  * is not logged. E-mail addresses are masked in the details. The administrator (or other actor) goes to the
  * {@code actor} column, not to the details.
  * <p>
- * Events published outside a transaction (sessions, OAuth clients, data export) are recorded at once
+ * Events published outside a transaction (sessions, OAuth clients, data export, passkeys) are recorded at once
  * ({@code fallbackExecution}); without it they would be dropped.
  */
 @Component
@@ -80,7 +83,9 @@ public class SecurityEventListener {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onAccountDeleted(AccountDeletedEvent event) {
-        events.record(SecurityEventType.ACCOUNT_DELETED, event.login(), null);
+        String details = event.adminLogin() == null ? null
+                : "by administrator" + (event.reason() == null ? "" : ", reason: " + event.reason());
+        events.record(SecurityEventType.ACCOUNT_DELETED, event.login(), event.adminLogin(), details);
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -111,6 +116,25 @@ public class SecurityEventListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onOAuthClientChanged(OAuthClientChangedEvent event) {
         events.record(SecurityEventType.ADMIN_CLIENT_CHANGED, event.actor(), event.clientId() + ": " + event.change());
+    }
+
+    /**
+     * Recorded under the administrator, like a change of an OAuth client (the message has no target account).
+     */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onAnnouncementQueued(AnnouncementQueuedEvent event) {
+        events.record(SecurityEventType.ANNOUNCEMENT_SENT, event.actor(),
+                event.announcementId() + " to " + event.recipientCount() + " accounts: " + event.subject());
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onPasskeyRegistered(PasskeyRegisteredEvent event) {
+        events.record(SecurityEventType.PASSKEY_REGISTERED, event.login(), "label: " + event.label());
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onPasskeyRemoved(PasskeyRemovedEvent event) {
+        events.record(SecurityEventType.PASSKEY_REMOVED, event.login(), "label: " + event.label());
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)

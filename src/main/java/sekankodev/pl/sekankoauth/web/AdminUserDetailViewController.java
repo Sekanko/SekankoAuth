@@ -16,6 +16,7 @@ import sekankodev.pl.sekankoauth.admin.AdminAccessService.ResetResult;
 import sekankodev.pl.sekankoauth.admin.AdminRoleService;
 import sekankodev.pl.sekankoauth.admin.AdminRoleService.RoleResult;
 import sekankodev.pl.sekankoauth.admin.AdminUserService;
+import sekankodev.pl.sekankoauth.admin.AdminUserService.DeleteResult;
 import sekankodev.pl.sekankoauth.admin.dto.AdminSecurityEventRow;
 import sekankodev.pl.sekankoauth.admin.dto.AdminUserRow;
 import sekankodev.pl.sekankoauth.audit.SecurityEventService;
@@ -57,6 +58,7 @@ public class AdminUserDetailViewController {
             return REDIRECT_TO_LIST;
         }
         model.addAttribute("user", user);
+        model.addAttribute("ownAccount", user.login().equalsIgnoreCase(authentication.getName()));
         model.addAttribute("roles", adminRoleService.options(id, authentication.getName()));
         model.addAttribute("sessions", userSessionService.list(user.login()));
         model.addAttribute("apps", connectedApps.forLogin(user.login(), locale));
@@ -105,6 +107,29 @@ public class AdminUserDetailViewController {
             case MAIL_NOT_SENT -> "admin.user.resetMailNotSent";
             default -> "admin.user.resetNoEmail";
         }, result == ResetResult.MAIL_SENT);
+        return redirectToDetail(id);
+    }
+
+    /**
+     * Deleting the account (terms § 5 ust. 3, or a deletion request sent by e-mail): the login typed as confirmation,
+     * an optional reason. Back to the list when deleted.
+     */
+    @PostMapping(DETAIL_URL + "/delete")
+    public String deleteAccount(@PathVariable UUID id, @RequestParam(required = false) String confirmation,
+                                @RequestParam(required = false) String reason, Authentication authentication,
+                                RedirectAttributes redirectAttributes) {
+        DeleteResult result = adminUserService.delete(id, authentication.getName(), confirmation, reason);
+        if (result == DeleteResult.DELETED || result == DeleteResult.NOT_FOUND) {
+            flash(redirectAttributes, result == DeleteResult.DELETED ? "admin.user.deleted" : "admin.users.notFound",
+                    result == DeleteResult.DELETED);
+            return REDIRECT_TO_LIST;
+        }
+        flash(redirectAttributes, switch (result) {
+            case OWN_ACCOUNT -> "admin.user.deleteOwnAccount";
+            case WRONG_CONFIRMATION -> "admin.user.deleteWrongConfirmation";
+            case REASON_TOO_LONG -> "admin.user.deleteReasonTooLong";
+            case DELETED, NOT_FOUND -> throw new IllegalStateException("handled above");
+        }, false);
         return redirectToDetail(id);
     }
 

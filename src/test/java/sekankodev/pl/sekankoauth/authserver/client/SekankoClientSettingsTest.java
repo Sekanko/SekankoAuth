@@ -2,6 +2,9 @@ package sekankodev.pl.sekankoauth.authserver.client;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.oauth2.core.AuthorizationGrantType;
+import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
+import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -49,6 +52,25 @@ class SekankoClientSettingsTest {
     }
 
     @Nested
+    class AccountDeletionNotificationUri {
+
+        @Test
+        void returnsConfiguredUri() {
+            ClientSettings settings = SekankoClientSettings.newClient()
+                    .setting(SekankoClientSettings.ACCOUNT_DELETION_NOTIFICATION_URI, "https://app.example.com/events").build();
+
+            assertThat(SekankoClientSettings.accountDeletionNotificationUri(settings)).isEqualTo("https://app.example.com/events");
+        }
+
+        @Test
+        void treatsMissingOrBlankAsNone() {
+            assertThat(SekankoClientSettings.accountDeletionNotificationUri(SekankoClientSettings.newClient().build())).isNull();
+            assertThat(SekankoClientSettings.accountDeletionNotificationUri(SekankoClientSettings.newClient()
+                    .setting(SekankoClientSettings.ACCOUNT_DELETION_NOTIFICATION_URI, " ").build())).isNull();
+        }
+    }
+
+    @Nested
     class IsDisabled {
 
         @Test
@@ -65,6 +87,36 @@ class SekankoClientSettingsTest {
                     .setting(SekankoClientSettings.DISABLED, false).build();
 
             assertThat(SekankoClientSettings.isDisabled(settings)).isFalse();
+        }
+    }
+
+    @Nested
+    class NotificationUri {
+
+        private RegisteredClient client(String notificationUri, boolean disabled) {
+            ClientSettings.Builder settings = SekankoClientSettings.newClient().setting(SekankoClientSettings.DISABLED, disabled);
+            if (notificationUri != null) {
+                settings.setting(SekankoClientSettings.ACCOUNT_DELETION_NOTIFICATION_URI, notificationUri);
+            }
+            return RegisteredClient.withId("1").clientId("app")
+                    .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+                    .clientAuthenticationMethod(ClientAuthenticationMethod.NONE)
+                    .redirectUri("https://app.example.com/cb")
+                    .clientSettings(settings.build())
+                    .build();
+        }
+
+        @Test
+        void isTheUriOfAnEnabledClient() {
+            assertThat(SekankoClientSettings.notificationUri(client("https://app.example.com/events", false)))
+                    .isEqualTo("https://app.example.com/events");
+        }
+
+        @Test
+        void isNullForMissingDisabledOrUnconfiguredClient() {
+            assertThat(SekankoClientSettings.notificationUri(null)).isNull();
+            assertThat(SekankoClientSettings.notificationUri(client("https://app.example.com/events", true))).isNull();
+            assertThat(SekankoClientSettings.notificationUri(client(null, false))).isNull();
         }
     }
 }

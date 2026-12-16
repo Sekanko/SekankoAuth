@@ -652,3 +652,8 @@ textarea {
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
+
+/* messages shown by static/js/passkey.js; the hidden attribute must win over the display of the message classes */
+[hidden] {
+  display: none !important;
+}

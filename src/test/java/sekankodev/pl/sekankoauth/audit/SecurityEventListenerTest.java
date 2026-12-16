@@ -7,6 +7,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import sekankodev.pl.sekankoauth.admin.OAuthClientChangedEvent;
+import sekankodev.pl.sekankoauth.announcement.AnnouncementQueuedEvent;
 import sekankodev.pl.sekankoauth.authserver.ClientAccessRevokedEvent;
 import sekankodev.pl.sekankoauth.user.event.AccountBlockedEvent;
 import sekankodev.pl.sekankoauth.user.event.AccountDeletedEvent;
@@ -14,6 +15,8 @@ import sekankodev.pl.sekankoauth.user.event.AccountUnblockedEvent;
 import sekankodev.pl.sekankoauth.user.event.CredentialsChangedEvent;
 import sekankodev.pl.sekankoauth.user.event.DiscordLinkedEvent;
 import sekankodev.pl.sekankoauth.user.event.DiscordUnlinkedEvent;
+import sekankodev.pl.sekankoauth.user.event.PasskeyRegisteredEvent;
+import sekankodev.pl.sekankoauth.user.event.PasskeyRemovedEvent;
 import sekankodev.pl.sekankoauth.user.event.EmailChangeRequestedEvent;
 import sekankodev.pl.sekankoauth.user.event.EmailChangedEvent;
 import sekankodev.pl.sekankoauth.user.event.PasswordInvalidatedEvent;
@@ -22,6 +25,8 @@ import sekankodev.pl.sekankoauth.user.event.RoleGrantedEvent;
 import sekankodev.pl.sekankoauth.user.event.RoleRevokedEvent;
 import sekankodev.pl.sekankoauth.user.event.SessionsRevokedEvent;
 import sekankodev.pl.sekankoauth.user.event.TermsAcceptedEvent;
+
+import java.util.UUID;
 
 import static org.mockito.Mockito.verify;
 
@@ -134,9 +139,23 @@ class SecurityEventListenerTest {
 
         @Test
         void recordsDeletion() {
-            listener.onAccountDeleted(new AccountDeletedEvent("johnny", null, "Johnny"));
+            listener.onAccountDeleted(new AccountDeletedEvent(UUID.randomUUID(), "johnny", null, "Johnny", null, null));
 
-            verify(events).record(SecurityEventType.ACCOUNT_DELETED, "johnny", null);
+            verify(events).record(SecurityEventType.ACCOUNT_DELETED, "johnny", null, null);
+        }
+
+        @Test
+        void recordsDeletionByAdministratorAsActorWithReason() {
+            listener.onAccountDeleted(new AccountDeletedEvent(UUID.randomUUID(), "johnny", null, "Johnny", "boss", "spam"));
+
+            verify(events).record(SecurityEventType.ACCOUNT_DELETED, "johnny", "boss", "by administrator, reason: spam");
+        }
+
+        @Test
+        void recordsDeletionByAdministratorWithoutReason() {
+            listener.onAccountDeleted(new AccountDeletedEvent(UUID.randomUUID(), "johnny", null, "Johnny", "boss", null));
+
+            verify(events).record(SecurityEventType.ACCOUNT_DELETED, "johnny", "boss", "by administrator");
         }
     }
 
@@ -203,6 +222,41 @@ class SecurityEventListenerTest {
             listener.onOAuthClientChanged(new OAuthClientChangedEvent("my-app", "updated", "root"));
 
             verify(events).record(SecurityEventType.ADMIN_CLIENT_CHANGED, "root", "my-app: updated");
+        }
+    }
+
+    @Nested
+    class OnAnnouncementQueued {
+
+        @Test
+        void recordsMessageForTheAdministrator() {
+            UUID id = UUID.randomUUID();
+
+            listener.onAnnouncementQueued(new AnnouncementQueuedEvent(id, "Koniec Serwisu", 42, "root"));
+
+            verify(events).record(SecurityEventType.ANNOUNCEMENT_SENT, "root", id + " to 42 accounts: Koniec Serwisu");
+        }
+    }
+
+    @Nested
+    class OnPasskeyRegistered {
+
+        @Test
+        void recordsLabel() {
+            listener.onPasskeyRegistered(new PasskeyRegisteredEvent("johnny", "Telefon", "j@x.pl", "Johnny"));
+
+            verify(events).record(SecurityEventType.PASSKEY_REGISTERED, "johnny", "label: Telefon");
+        }
+    }
+
+    @Nested
+    class OnPasskeyRemoved {
+
+        @Test
+        void recordsLabel() {
+            listener.onPasskeyRemoved(new PasskeyRemovedEvent("johnny", "Telefon", "j@x.pl", "Johnny"));
+
+            verify(events).record(SecurityEventType.PASSKEY_REMOVED, "johnny", "label: Telefon");
         }
     }
 

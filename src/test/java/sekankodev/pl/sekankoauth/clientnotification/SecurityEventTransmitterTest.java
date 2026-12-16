@@ -1,0 +1,98 @@
+package sekankodev.pl.sekankoauth.clientnotification;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+
+import java.io.IOException;
+import java.net.http.HttpClient;
+import java.time.Duration;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
+
+class SecurityEventTransmitterTest {
+    private static final String URI = "https://app.example.com/events";
+
+    @Nested
+    class Send {
+        private MockRestServiceServer server;
+        private SecurityEventTransmitter transmitter;
+
+        @BeforeEach
+        void setUp() {
+            RestClient.Builder builder = RestClient.builder();
+            server = MockRestServiceServer.bindTo(builder).build();
+            transmitter = new SecurityEventTransmitter(builder.build());
+        }
+
+        @Test
+        void postsTheTokenAsSecEventJwtAndAcceptsAccepted() {
+            server.expect(requestTo(URI))
+                    .andExpect(method(HttpMethod.POST))
+                    .andExpect(header(HttpHeaders.CONTENT_TYPE, "application/secevent+jwt"))
+                    .andExpect(header(HttpHeaders.ACCEPT, "application/json"))
+                    .andExpect(content().string("a.b.c"))
+                    .andRespond(withStatus(HttpStatus.ACCEPTED));
+
+            transmitter.send(URI, "a.b.c");
+
+            server.verify();
+        }
+
+        @Test
+        void acceptsAnyOtherSuccess() {
+            server.expect(requestTo(URI)).andRespond(withStatus(HttpStatus.NO_CONTENT));
+
+            transmitter.send(URI, "a.b.c");
+
+            server.verify();
+        }
+
+        @Test
+        void failsOnErrorStatus() {
+            server.expect(requestTo(URI)).andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
+
+            assertThatThrownBy(() -> transmitter.send(URI, "a.b.c")).isInstanceOf(RestClientException.class).hasMessage("HTTP 500");
+        }
+
+        @Test
+        void failsOnRedirect() {
+            server.expect(requestTo(URI)).andRespond(withStatus(HttpStatus.FOUND).location(java.net.URI.create("https://evil.example.com/")));
+
+            assertThatThrownBy(() -> transmitter.send(URI, "a.b.c")).isInstanceOf(RestClientException.class).hasMessage("HTTP 302");
+        }
+
+        @Test
+        void failsOnIoError() {
+            server.expect(requestTo(URI)).andRespond(withException(new IOException("Connection refused")));
+
+            assertThatThrownBy(() -> transmitter.send(URI, "a.b.c")).isInstanceOf(RestClientException.class);
+        }
+    }
+
+    @Nested
+    class NewHttpClient {
+
+        @Test
+        void doesNotFollowRedirectsAndTimesOutConnecting() {
+            HttpClient client = SecurityEventTransmitter.newHttpClient();
+
+            assertThat(client.followRedirects()).isEqualTo(HttpClient.Redirect.NEVER);
+            assertThat(client.connectTimeout()).isEqualTo(Optional.of(Duration.ofSeconds(5)));
+        }
+    }
+}

@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="|SekankoAuth - #{account.title}|">SekankoAuth - Twoje konto</title>
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
     <link rel="stylesheet" th:href="@{/css/style.css}">
 </head>
 <body>
@@ -134,6 +136,40 @@
             <p class="section-info" th:text="#{account.sessions.logoutEverywhereInfo}">Wyloguj wszędzie kończy też dostęp aplikacji.</p>
         </section>
 
+        <section class="account-section" th:if="${isAdmin}">
+            <h2 class="section-title" th:text="#{account.passkeys.title}">Passkeys</h2>
+            <p class="section-info" th:text="#{account.passkeys.info}">Panel administratora wymaga potwierdzenia passkey.</p>
+            <div class="success-msg" role="status" th:if="${param.passkeyAdded}" th:text="#{account.passkeys.added}">Passkey został dodany.</div>
+            <p class="section-info" th:if="${passkeys.isEmpty()}" th:text="#{account.passkeys.none}">Nie masz jeszcze passkey.</p>
+            <ul class="session-list" th:unless="${passkeys.isEmpty()}">
+                <li th:each="passkey : ${passkeys}">
+                    <span th:text="${passkey.label}">Telefon</span>
+                    <div class="admin-reason"
+                         th:text="#{account.passkeys.details(${#temporals.format(passkey.created.atZone(timeZone), 'dd.MM.yyyy HH:mm')}, ${#temporals.format(passkey.lastUsed.atZone(timeZone), 'dd.MM.yyyy HH:mm')})}">
+                        Dodany: 01.01.2026 12:00, ostatnio użyty: 01.01.2026 12:00
+                    </div>
+                    <form th:if="${passkeyConfirmed}" th:action="@{/account/passkeys/{id}/delete(id=${passkey.id})}" method="post">
+                        <button type="submit" class="btn btn-secondary btn-small" th:text="#{account.passkeys.remove}">Usuń</button>
+                    </form>
+                </li>
+            </ul>
+            <th:block th:if="${passkeys.isEmpty() or passkeyConfirmed}">
+                <div class="error-msg" role="alert" id="passkey-register-error" hidden th:text="#{account.passkeys.addFailed}">Nie udało się dodać passkey.</div>
+                <div class="error-msg" role="alert" id="passkey-unsupported" hidden th:text="#{passkey.unsupported}">Ta przeglądarka nie obsługuje passkeys.</div>
+                <form id="passkey-register-form" th:data-success-url="@{/account(passkeyAdded)}">
+                    <div class="form-group">
+                        <label for="passkey-label" th:text="#{account.passkeys.label}">Nazwa passkey</label>
+                        <input id="passkey-label" type="text" name="label" required maxlength="100" autocomplete="off">
+                    </div>
+                    <button type="submit" id="passkey-register-submit" class="btn btn-secondary" th:text="#{account.passkeys.add}">Dodaj passkey</button>
+                </form>
+            </th:block>
+            <p class="section-info" th:unless="${passkeys.isEmpty() or passkeyConfirmed}">
+                <span th:text="#{account.passkeys.confirmFirst}">Aby dodać lub usunąć passkey, najpierw potwierdź jeden z obecnych.</span>
+                <a th:href="@{/login/passkey}" class="link" th:text="#{passkey.verify.submit}">Potwierdź passkey</a>
+            </p>
+        </section>
+
         <section class="account-section">
             <h2 class="section-title" th:text="#{account.export.title}">Pobierz swoje dane</h2>
             <p class="section-info" th:text="#{account.export.info}">Plik JSON z danymi Twojego konta.</p>
@@ -164,5 +200,6 @@
             <button type="submit" class="btn btn-primary" th:text="#{account.logout}">Wyloguj się</button>
         </form>
     </div>
+    <script th:if="${isAdmin}" th:src="@{/js/passkey.js}"></script>
 </body>
 </html>

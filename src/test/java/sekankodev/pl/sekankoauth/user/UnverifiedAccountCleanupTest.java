@@ -15,6 +15,7 @@ import sekankodev.pl.sekankoauth.user.event.AccountDeletedEvent;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -31,7 +32,7 @@ class UnverifiedAccountCleanupTest {
     private ApplicationEventPublisher eventPublisher;
 
     @Spy
-    private RetentionProperties retention = RetentionProperties.of(Duration.ofDays(7), Duration.ofDays(30), Duration.ofDays(365));
+    private RetentionProperties retention = RetentionProperties.of(Duration.ofDays(7), Duration.ofDays(30), Duration.ofDays(365), Duration.ofDays(7), Duration.ofDays(14));
 
     @InjectMocks
     private UnverifiedAccountCleanup cleanup;
@@ -51,17 +52,17 @@ class UnverifiedAccountCleanupTest {
 
     @Test
     void deletesEachAccountAndPublishesEventWithoutEmail() {
-        SekankoUser first = new SekankoUser().setLogin("first").setUsername("First").setEmail("a@example.com");
-        SekankoUser second = new SekankoUser().setLogin("second").setUsername("Second").setEmail("b@example.com");
+        SekankoUser first = new SekankoUser().setId(new UUID(0, 1)).setLogin("first").setUsername("First").setEmail("a@example.com");
+        SekankoUser second = new SekankoUser().setId(new UUID(0, 2)).setLogin("second").setUsername("Second").setEmail("b@example.com");
         when(userRepo.findUnverifiedCreatedBefore(any())).thenReturn(List.of(first, second));
 
         cleanup.deleteUnverified();
 
         InOrder order = inOrder(userRepo, eventPublisher);
         order.verify(userRepo).delete(first);
-        order.verify(eventPublisher).publishEvent(new AccountDeletedEvent("first", null, "First"));
+        order.verify(eventPublisher).publishEvent(new AccountDeletedEvent(new UUID(0, 1), "first", null, "First", null, null));
         order.verify(userRepo).delete(second);
-        order.verify(eventPublisher).publishEvent(new AccountDeletedEvent("second", null, "Second"));
+        order.verify(eventPublisher).publishEvent(new AccountDeletedEvent(new UUID(0, 2), "second", null, "Second", null, null));
     }
 
     @Test

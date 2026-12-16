@@ -9,6 +9,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sekankodev.pl.sekankoauth.admin.dto.AdminUserRow;
+import sekankodev.pl.sekankoauth.user.AccountDeletionService;
 import sekankodev.pl.sekankoauth.user.SekankoUser;
 import sekankodev.pl.sekankoauth.user.SekankoUserRepository;
 import sekankodev.pl.sekankoauth.user.UserAuthorities;
@@ -26,6 +27,11 @@ import java.util.UUID;
  * cannot log in, gets no tokens, and loses its sessions and client authorizations ({@link AccountBlockedEvent}).
  * The administrator has to give a reason; it is kept on the account and sent to the user.
  * Admin accounts cannot be blocked here, so the panel cannot lock out the last administrator.
+ * <p>
+ * Deleting an account (a breach of the terms, or a deletion request sent by e-mail) needs the login typed again as
+ * confirmation; the reason is optional. It is the same deletion as from the account page
+ * ({@link AccountDeletionService#delete}), recorded with the administrator. An administrator cannot delete their own
+ * account here.
  */
 @Slf4j
 @Service
@@ -39,12 +45,23 @@ public class AdminUserService {
         REASON_TOO_LONG
     }
 
+    public enum DeleteResult {
+        DELETED, NOT_FOUND,
+        /** the administrator tried to delete their own account */
+        OWN_ACCOUNT,
+        /** the typed login does not match */
+        WRONG_CONFIRMATION,
+        /** the reason is longer than {@link #MAX_REASON_LENGTH} */
+        REASON_TOO_LONG
+    }
+
     static final int MAX_REASON_LENGTH = 500;
 
     static final int PAGE_SIZE = 50;
 
     private final SekankoUserRepository userRepo;
     private final ApplicationEventPublisher eventPublisher;
+    private final AccountDeletionService accountDeletionService;
 
     @Value("${sekanko.admin.role}")
     private String adminRole;
@@ -99,6 +116,30 @@ public class AdminUserService {
             log.info("Account {} unblocked by '{}'", user.getId(), adminLogin);
         }
         return BlockResult.CHANGED;
+    }
+
+    /**
+     * @param confirmation the login of the account, typed by the administrator
+     * @param reason       optional, sent to the user and recorded
+     */
+    @Transactional
+    public DeleteResult delete(UUID userId, String adminLogin, String confirmation, String reason) {
+        String trimmedReason = StringUtils.trimToNull(reason);
+        if (trimmedReason != null && trimmedReason.length() > MAX_REASON_LENGTH) {
+            return DeleteResult.REASON_TOO_LONG;
+        }
+        SekankoUser user = userRepo.findById(userId).orElse(null);
+        if (user == null) {
+            return DeleteResult.NOT_FOUND;
+        }
+        if (user.getLogin().equalsIgnoreCase(adminLogin)) {
+            return DeleteResult.OWN_ACCOUNT;
+        }
+        if (!user.getLogin().equals(StringUtils.strip(confirmation))) {
+            return DeleteResult.WRONG_CONFIRMATION;
+        }
+        accountDeletionService.delete(user, adminLogin, trimmedReason);
+        return DeleteResult.DELETED;
     }
 
     private boolean isAdmin(SekankoUser user) {

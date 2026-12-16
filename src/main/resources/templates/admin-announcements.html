@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|SekankoAuth - #{admin.announcements.title}|">SekankoAuth - Komunikaty</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <div class="auth-card wide-card">
+        <div class="header">
+            <h1 th:text="#{admin.announcements.title}">Komunikaty serwisowe</h1>
+            <p class="subtitle">
+                <a th:href="@{/admin/users}" class="link" th:text="#{admin.users.title}">Użytkownicy</a>
+                <a th:href="@{/admin/clients}" class="link" th:text="#{admin.clients.title}">Aplikacje OAuth</a>
+                <a th:href="@{/account}" class="link" th:text="#{admin.backToAccount}">Wróć do konta</a>
+            </p>
+        </div>
+
+        <div role="status" th:if="${adminMessage}"
+             th:class="${adminSuccess} ? 'success-msg' : 'error-msg'"
+             th:text="#{${adminMessage}}">Wysłano.</div>
+
+        <section class="account-section">
+            <h2 class="section-title" th:text="#{admin.announcements.new}">Nowy komunikat</h2>
+            <p class="notice-msg" th:text="#{admin.announcements.serviceOnly}">Tylko wiadomości serwisowe.</p>
+            <p class="section-info" th:text="#{admin.announcements.recipients(${recipientCount})}">Odbiorcy: 10 kont.</p>
+
+            <form th:action="@{/admin/announcements}" th:object="${announcementForm}" method="post">
+                <div class="error-msg" role="alert" th:if="${#fields.hasGlobalErrors()}">
+                    <p th:each="err : ${#fields.globalErrors()}" th:text="${err}">Poprzedni komunikat został zapisany przed chwilą.</p>
+                </div>
+                <div class="form-group">
+                    <label for="announcement-subject" th:text="#{admin.announcements.subject}">Temat</label>
+                    <input id="announcement-subject" type="text" th:field="*{subject}" th:errorclass="input-error" required
+                           th:maxlength="${maxSubjectLength}" autocomplete="off">
+                    <p class="field-error" th:if="${#fields.hasErrors('subject')}" th:errors="*{subject}">Błąd</p>
+                </div>
+
+                <div class="form-group">
+                    <label for="announcement-body" th:text="#{admin.announcements.body}">Treść (zwykły tekst)</label>
+                    <textarea id="announcement-body" th:field="*{body}" th:errorclass="input-error" rows="12" required
+                              th:maxlength="${maxBodyLength}"></textarea>
+                    <p class="form-footer-info" th:text="#{admin.announcements.footerInfo}">Stopka jest dodawana automatycznie.</p>
+                    <p class="field-error" th:if="${#fields.hasErrors('body')}" th:errors="*{body}">Błąd</p>
+                </div>
+
+                <div class="form-group">
+                    <label class="checkbox-group">
+                        <input type="checkbox" th:field="*{confirmed}" required>
+                        <span class="checkbox-text" th:text="#{admin.announcements.confirm(${recipientCount})}">Potwierdzam wysyłkę.</span>
+                    </label>
+                    <p class="field-error" th:if="${#fields.hasErrors('confirmed')}" th:errors="*{confirmed}">Błąd</p>
+                </div>
+
+                <button type="submit" class="btn btn-primary" th:text="#{admin.announcements.send}">Wyślij</button>
+            </form>
+        </section>
+
+        <section class="account-section">
+            <h2 class="section-title" th:text="#{admin.announcements.history}">Wysłane komunikaty</h2>
+            <p class="section-info" th:if="${#lists.isEmpty(announcements)}" th:text="#{admin.announcements.empty}">Brak komunikatów.</p>
+            <table class="admin-table" th:unless="${#lists.isEmpty(announcements)}">
+                <thead>
+                <tr>
+                    <th th:text="#{admin.announcements.date}">Data</th>
+                    <th th:text="#{admin.announcements.subject}">Temat</th>
+                    <th th:text="#{admin.announcements.sentBy}">Wysłał</th>
+                    <th th:text="#{admin.announcements.recipientCount}">Odbiorcy</th>
+                    <th th:text="#{admin.announcements.sentFailed}">Wysłane / nieudane</th>
+                    <th th:text="#{admin.announcements.finished}">Zakończono</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="announcement : ${announcements}">
+                    <td th:text="${#temporals.format(announcement.createdAt.atZone(timeZone), 'dd.MM.yyyy HH:mm')}">16.12.2026 12:00</td>
+                    <td th:text="${announcement.subject}">Zakończenie działania Serwisu</td>
+                    <td th:text="${announcement.sentBy}">admin</td>
+                    <td th:text="${announcement.recipientCount}">10</td>
+                    <td th:text="|${announcement.sentCount} / ${announcement.failedCount}|">10 / 0</td>
+                    <td th:text="${announcement.finishedAt} ? ${#temporals.format(announcement.finishedAt.atZone(timeZone), 'dd.MM.yyyy HH:mm')} : #{admin.announcements.inProgress}">16.12.2026 12:01</td>
+                </tr>
+                </tbody>
+            </table>
+        </section>
+    </div>
+</body>
+</html>

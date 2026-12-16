@@ -12,6 +12,7 @@
             <h1 th:text="#{admin.clients.title}">Aplikacje OAuth</h1>
             <p class="subtitle">
                 <a th:href="@{/admin/users}" class="link" th:text="#{admin.users.title}">Użytkownicy</a>
+                <a th:href="@{/admin/announcements}" class="link" th:text="#{admin.announcements.title}">Komunikaty serwisowe</a>
                 <a th:href="@{/account}" class="link" th:text="#{admin.backToAccount}">Wróć do konta</a>
             </p>
         </div>
@@ -45,6 +46,7 @@
                     <span th:text="${client.clientName}">Sekanko Hub</span>
                     <div class="admin-reason" th:text="${client.clientId}">sekanko-hub</div>
                     <div class="admin-reason" th:if="${client.requiredRole}" th:text="#{admin.clients.requiredRole(${client.requiredRole})}">Wymagana rola: ROLE_ADMIN</div>
+                    <div class="admin-reason" th:if="${client.accountDeletionNotificationUri}" th:text="#{admin.clients.notifiedAt(${client.accountDeletionNotificationUri})}">Powiadomienia o usunięciu konta: https://app.example.com/events</div>
                 </td>
                 <td th:text="${client.confidential} ? #{admin.clients.confidential} : #{admin.clients.public}">poufna</td>
                 <td class="admin-reason" th:text="${#strings.setJoin(client.scopes, ' ')}">openid profile</td>

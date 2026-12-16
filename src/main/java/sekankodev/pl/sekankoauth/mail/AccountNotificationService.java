@@ -1,7 +1,6 @@
 package sekankodev.pl.sekankoauth.mail;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -16,14 +15,16 @@ import sekankodev.pl.sekankoauth.user.event.CredentialsChangedEvent;
 import sekankodev.pl.sekankoauth.user.event.DiscordLinkedEvent;
 import sekankodev.pl.sekankoauth.user.event.DiscordUnlinkedEvent;
 import sekankodev.pl.sekankoauth.user.event.EmailChangedEvent;
+import sekankodev.pl.sekankoauth.user.event.PasskeyRegisteredEvent;
+import sekankodev.pl.sekankoauth.user.event.PasskeyRemovedEvent;
 
 /**
  * Tells the account owner about security-relevant changes, so an account takeover does not go unnoticed.
  * Sent in the background after the commit (nothing is sent for a rolled back change) and only to a verified
  * address: an unverified one may belong to someone else. A failed e-mail is logged and never fails the action.
  * The e-mail change goes to the old address, because the new one is in the hands of whoever requested the change.
+ * Passkeys are added and removed outside a transaction, so their mails are sent at once ({@code fallbackExecution}).
  */
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AccountNotificationService {
@@ -66,10 +67,28 @@ public class AccountNotificationService {
     }
 
     @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onPasskeyRegistered(PasskeyRegisteredEvent event) {
+        send(event.email(), event.displayName(), "Dodano passkey",
+                "Do Twojego konta w SekankoAuth został dodany passkey \"" + event.label() + "\". Służy do potwierdzania "
+                        + "dostępu do panelu administratora.");
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onPasskeyRemoved(PasskeyRemovedEvent event) {
+        send(event.email(), event.displayName(), "Usunięto passkey",
+                "Z Twojego konta w SekankoAuth został usunięty passkey \"" + event.label() + "\".");
+    }
+
+    @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onAccountDeleted(AccountDeletedEvent event) {
+        String byAdmin = event.adminLogin() == null ? ""
+                : " przez administratora" + (event.reason() == null ? "" : " (przyczyna: " + event.reason() + ")");
         send(event.email(), event.displayName(), "Konto zostało usunięte",
-                "Twoje konto w SekankoAuth i jego dane zostały usunięte. Sesje i dostęp aplikacji wygasły. Wyjątek: wpisy "
+                "Twoje konto w SekankoAuth i jego dane zostały usunięte" + byAdmin + ". Sesje i dostęp aplikacji wygasły, "
+                        + "a powiązane aplikacje zostaną powiadomione o usunięciu konta. Wyjątek: wpisy "
                         + "dziennika zdarzeń bezpieczeństwa (np. logowania z adresem IP) zachowujemy jeszcze przez "
                         + DurationFormatter.format(retention.auditRetention())
                         + " od zdarzenia, zgodnie z polityką prywatności.");
@@ -88,10 +107,6 @@ public class AccountNotificationService {
         }
         String text = "Cześć " + displayName + ",\n\n" + message
                 + "\n\nJeśli to nie Ty albo masz pytania, napisz na adres " + contactEmail + ".\n\nZespół SekankoAuth";
-        try {
-            mailService.sendText(to, "SekankoAuth: " + subject, text);
-        } catch (RuntimeException e) {
-            log.warn("Could not send the notification '{}' to {}", subject, EmailMasker.mask(to), e);
-        }
+        mailService.trySendText(to, "SekankoAuth: " + subject, text);
     }
 }

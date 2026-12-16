@@ -12,6 +12,7 @@ import sekankodev.pl.sekankoauth.user.AccountDeletionService.DeletionResult;
 import sekankodev.pl.sekankoauth.user.event.AccountDeletedEvent;
 
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -29,11 +30,13 @@ class AccountDeletionServiceTest {
     @Mock
     private ApplicationEventPublisher eventPublisher;
 
+    private static final UUID ID = UUID.randomUUID();
+
     @InjectMocks
     private AccountDeletionService service;
 
     private static SekankoUser user() {
-        return new SekankoUser().setLogin("johnny").setUsername("Johnny").setPassword("HASH")
+        return new SekankoUser().setId(ID).setLogin("johnny").setUsername("Johnny").setPassword("HASH")
                 .setEmail("j@x.pl").setEmailVerified(true);
     }
 
@@ -49,7 +52,7 @@ class AccountDeletionServiceTest {
             assertThat(service.deleteAccount("johnny", "secret", null)).isEqualTo(DeletionResult.DELETED);
 
             verify(userRepo).delete(user);
-            verify(eventPublisher).publishEvent(new AccountDeletedEvent("johnny", "j@x.pl", "Johnny"));
+            verify(eventPublisher).publishEvent(new AccountDeletedEvent(ID, "johnny", "j@x.pl", "Johnny", null, null));
         }
 
         @Test
@@ -65,13 +68,13 @@ class AccountDeletionServiceTest {
 
         @Test
         void accountWithoutPasswordNeedsConfirmationPhrase() {
-            SekankoUser discordUser = new SekankoUser().setLogin("discord_1").setUsername("neo");
+            SekankoUser discordUser = new SekankoUser().setId(ID).setLogin("discord_1").setUsername("neo");
             when(userRepo.findByLogin("discord_1")).thenReturn(Optional.of(discordUser));
 
             assertThat(service.deleteAccount("discord_1", null, "nope")).isEqualTo(DeletionResult.WRONG_CONFIRMATION);
             assertThat(service.deleteAccount("discord_1", null, " USUŃ ")).isEqualTo(DeletionResult.DELETED);
 
-            verify(eventPublisher).publishEvent(new AccountDeletedEvent("discord_1", null, "neo"));
+            verify(eventPublisher).publishEvent(new AccountDeletedEvent(ID, "discord_1", null, "neo", null, null));
         }
 
         @Test
@@ -79,6 +82,21 @@ class AccountDeletionServiceTest {
             when(userRepo.findByLogin("ghost")).thenReturn(Optional.empty());
 
             assertThat(service.deleteAccount("ghost", "x", null)).isEqualTo(DeletionResult.NOT_FOUND);
+        }
+    }
+
+    @Nested
+    class Delete {
+
+        @Test
+        void deletesWithoutChecksAndRecordsTheAdministrator() {
+            SekankoUser user = user();
+
+            service.delete(user, "boss", "spam");
+
+            verify(userRepo).delete(user);
+            verify(eventPublisher).publishEvent(new AccountDeletedEvent(ID, "johnny", "j@x.pl", "Johnny", "boss", "spam"));
+            verifyNoInteractions(passwordEncoder);
         }
     }
 }

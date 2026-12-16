@@ -13,11 +13,14 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.FactorGrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 import sekankodev.pl.sekankoauth.emailverification.EmailVerificationService;
 import sekankodev.pl.sekankoauth.emailverification.EmailVerificationService.ResendResult;
+import sekankodev.pl.sekankoauth.security.passkey.PasskeyService;
 import sekankodev.pl.sekankoauth.security.session.UserSessionService;
 import sekankodev.pl.sekankoauth.security.session.UserSessionService.UserSession;
 import sekankodev.pl.sekankoauth.user.AccountDeletionService;
@@ -34,6 +37,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -52,6 +56,8 @@ class AccountViewControllerTest {
     private ConnectedApps connectedApps;
     @Mock
     private UserSessionService userSessionService;
+    @Mock
+    private PasskeyService passkeyService;
 
     @InjectMocks
     private AccountViewController controller;
@@ -96,6 +102,50 @@ class AccountViewControllerTest {
                     .containsEntry("connectedApps", apps)
                     .containsEntry("sessions", sessions)
                     .containsEntry("timeZone", ZoneId.of("UTC"));
+        }
+
+        @Test
+        void listsPasskeysOfAdministrator() {
+            ReflectionTestUtils.setField(controller, "adminRole", "ROLE_ADMIN");
+            Authentication admin = UsernamePasswordAuthenticationToken.authenticated("johnny", null,
+                    List.of(new SimpleGrantedAuthority("ROLE_ADMIN")));
+            List<PasskeyService.Passkey> passkeys = List.of(
+                    new PasskeyService.Passkey("cred-1", "Telefon", Instant.parse("2026-01-01T10:00:00Z"), null));
+            when(userQueryService.getAccountSummary("johnny")).thenReturn(AccountSummary.unknown("johnny"));
+            when(passkeyService.list("johnny")).thenReturn(passkeys);
+
+            controller.account(admin, model, Locale.ROOT);
+
+            assertThat(model)
+                    .containsEntry("isAdmin", true)
+                    .containsEntry("passkeys", passkeys)
+                    .containsEntry("passkeyConfirmed", false);
+        }
+
+        @Test
+        void knowsThePasskeyWasConfirmedInThisSession() {
+            ReflectionTestUtils.setField(controller, "adminRole", "ROLE_ADMIN");
+            Authentication admin = UsernamePasswordAuthenticationToken.authenticated("johnny", null, List.of(
+                    new SimpleGrantedAuthority("ROLE_ADMIN"),
+                    FactorGrantedAuthority.fromAuthority(FactorGrantedAuthority.WEBAUTHN_AUTHORITY)));
+            when(userQueryService.getAccountSummary("johnny")).thenReturn(AccountSummary.unknown("johnny"));
+
+            controller.account(admin, model, Locale.ROOT);
+
+            assertThat(model).containsEntry("passkeyConfirmed", true);
+        }
+
+        @Test
+        void hasNoPasskeysForOtherUsers() {
+            ReflectionTestUtils.setField(controller, "adminRole", "ROLE_ADMIN");
+            Authentication user = UsernamePasswordAuthenticationToken.authenticated("johnny", null,
+                    List.of(new SimpleGrantedAuthority("ROLE_USER")));
+            when(userQueryService.getAccountSummary("johnny")).thenReturn(AccountSummary.unknown("johnny"));
+
+            controller.account(user, model, Locale.ROOT);
+
+            assertThat(model).containsEntry("isAdmin", false).doesNotContainKey("passkeys");
+            verifyNoInteractions(passkeyService);
         }
 
         @Test

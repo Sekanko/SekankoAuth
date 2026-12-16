@@ -30,7 +30,7 @@ class UserQueryServiceTest {
     private SekankoUserRepository userRepo;
 
     @Spy
-    private RetentionProperties retention = RetentionProperties.of(Duration.ofDays(7), Duration.ofDays(30), Duration.ofDays(365));
+    private RetentionProperties retention = RetentionProperties.of(Duration.ofDays(7), Duration.ofDays(30), Duration.ofDays(365), Duration.ofDays(7), Duration.ofDays(14));
 
     @InjectMocks
     private UserQueryService service;

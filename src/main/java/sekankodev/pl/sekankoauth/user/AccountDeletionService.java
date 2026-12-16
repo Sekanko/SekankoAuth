@@ -10,9 +10,11 @@ import org.springframework.transaction.annotation.Transactional;
 import sekankodev.pl.sekankoauth.user.event.AccountDeletedEvent;
 
 /**
- * Deleting the account from the account page (GDPR right to erasure). The user row is deleted; roles, e-mail
- * verification and password reset tokens go with it (database cascade). Sessions, client authorizations and consents
- * are removed after the commit ({@link AccountDeletedEvent}).
+ * Deleting an account (GDPR right to erasure): by its owner from the account page, or by an administrator
+ * ({@link sekankodev.pl.sekankoauth.admin.AdminUserService#delete}). Both go through {@link #delete}: the user row is
+ * deleted; roles, e-mail verification and password reset tokens go with it (database cascade). Passkeys and the
+ * notifications of client applications are written in the same transaction, sessions, client authorizations and
+ * consents are removed after the commit, the owner is told by e-mail ({@link AccountDeletedEvent}).
  */
 @Slf4j
 @Service
@@ -48,9 +50,27 @@ public class AccountDeletionService {
             return DeletionResult.WRONG_CONFIRMATION;
         }
 
-        userRepo.delete(user);
-        eventPublisher.publishEvent(new AccountDeletedEvent(user.getLogin(), user.verifiedEmail(), user.getDisplayName()));
-        log.info("Account {} deleted by its owner", user.getId());
+        delete(user, null, null);
         return DeletionResult.DELETED;
+    }
+
+    /**
+     * Deletes the account without any check; joins the transaction of the caller (the event listeners that run before
+     * the commit need one).
+     *
+     * @param adminLogin the administrator who deletes it, {@code null} when it is the owner
+     * @param reason     given by the administrator, may be {@code null}
+     */
+    @Transactional
+    public void delete(SekankoUser user, String adminLogin, String reason) {
+        userRepo.delete(user);
+        eventPublisher.publishEvent(new AccountDeletedEvent(user.getId(), user.getLogin(), user.verifiedEmail(),
+                user.getDisplayName(), adminLogin, reason));
+        // id and login in the server log: after restoring a backup, deletions made since the dump are repeated from it
+        if (adminLogin == null) {
+            log.info("Account {} '{}' deleted by its owner", user.getId(), user.getLogin());
+        } else {
+            log.info("Account {} '{}' deleted by '{}'", user.getId(), user.getLogin(), adminLogin);
+        }
     }
 }

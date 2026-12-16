@@ -13,6 +13,7 @@ import sekankodev.pl.sekankoauth.audit.SecurityEventType;
 import sekankodev.pl.sekankoauth.authserver.ClientAccess;
 import sekankodev.pl.sekankoauth.authserver.ClientAccessQueries;
 import sekankodev.pl.sekankoauth.role.Role;
+import sekankodev.pl.sekankoauth.security.passkey.PasskeyService;
 import sekankodev.pl.sekankoauth.user.SekankoUser;
 import sekankodev.pl.sekankoauth.user.SekankoUserRepository;
 import sekankodev.pl.sekankoauth.user.event.PersonalDataExportedEvent;
@@ -41,6 +42,8 @@ class PersonalDataExportServiceTest {
     private ClientAccessQueries clientAccessQueries;
     @Mock
     private SecurityEventService securityEventService;
+    @Mock
+    private PasskeyService passkeyService;
     @Mock
     private ApplicationEventPublisher eventPublisher;
 
@@ -96,6 +99,17 @@ class PersonalDataExportServiceTest {
             assertThat(export.securityEvents()).containsExactly(
                     new PersonalDataExport.SecurityEventEntry("LOGIN_SUCCESS", CREATED, "10.0.0.1", "Firefox", "details"));
             assertThat(export.exportedAt()).isNotNull();
+        }
+
+        @Test
+        void containsPasskeysWithLabelDatesAndCredentialId() {
+            Instant lastUsed = Instant.parse("2026-12-01T10:00:00Z");
+            when(userRepo.findByLogin("johnny")).thenReturn(Optional.of(user()));
+            when(passkeyService.list("johnny")).thenReturn(List.of(new PasskeyService.Passkey("cred-1", "Telefon", CREATED, lastUsed)));
+
+            PersonalDataExport export = service.export("johnny").orElseThrow();
+
+            assertThat(export.passkeys()).containsExactly(new PersonalDataExport.Passkey("cred-1", "Telefon", CREATED, lastUsed));
         }
 
         @Test

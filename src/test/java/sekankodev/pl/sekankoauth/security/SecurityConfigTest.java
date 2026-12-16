@@ -14,7 +14,12 @@ import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.authorization.AuthorizationResult;
+import org.springframework.security.authorization.FactorAuthorizationDecision;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.FactorGrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.security.core.userdetails.User;
@@ -25,9 +30,13 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
@@ -87,6 +96,27 @@ class SecurityConfigTest {
             requestCache.saveRequest(request, response);
 
             assertThat(requestCache.getRequest(request, response)).isNull();
+        }
+
+        @Test
+        void savesAdminPage() {
+            // asked for before logging in or before confirming the passkey
+            MockHttpServletRequest adminPage = request("GET", "/admin/users");
+
+            requestCache.saveRequest(adminPage, response);
+
+            assertThat(requestCache.getRequest(adminPage, response))
+                    .isNotNull()
+                    .satisfies(saved -> assertThat(saved.getRedirectUrl()).contains("/admin/users"));
+        }
+
+        @Test
+        void ignoresPostToAdminPage() {
+            MockHttpServletRequest block = request("POST", "/admin/users/1/block");
+
+            requestCache.saveRequest(block, response);
+
+            assertThat(requestCache.getRequest(block, response)).isNull();
         }
 
         @Test
@@ -271,6 +301,80 @@ class SecurityConfigTest {
         @Test
         void createsNewInstance() {
             assertThat(config.defaultOAuth2UserService()).isNotNull().isNotSameAs(config.defaultOAuth2UserService());
+        }
+    }
+
+    @Nested
+    class CsrfTokenRepositoryBean {
+
+        @Test
+        void keepsTheTokenInTheSessionLikeSpringsDefault() {
+            assertThat(config.csrfTokenRepository()).isInstanceOf(HttpSessionCsrfTokenRepository.class);
+        }
+    }
+
+    @Nested
+    class AdminWithPasskey {
+
+        private static final Duration VALIDITY = Duration.ofHours(2);
+
+        /**
+         * FACTOR_* authorities as Spring creates them at login: with the time of the login.
+         */
+        private AuthorizationResult authorize(String... authorities) {
+            return authorize(Arrays.stream(authorities)
+                    .<GrantedAuthority>map(authority -> authority.startsWith("FACTOR_")
+                            ? FactorGrantedAuthority.fromAuthority(authority) : new SimpleGrantedAuthority(authority))
+                    .toList());
+        }
+
+        private AuthorizationResult authorize(List<GrantedAuthority> authorities) {
+            Authentication authentication = UsernamePasswordAuthenticationToken.authenticated("johnny", null, authorities);
+            return SecurityConfig.adminWithPasskey("ROLE_ADMIN", VALIDITY).authorize(() -> authentication, null);
+        }
+
+        @Test
+        void asksForPasskeyAgainAfterTheValidity() {
+            AuthorizationResult result = authorize(List.of(new SimpleGrantedAuthority("ROLE_ADMIN"),
+                    FactorGrantedAuthority.withAuthority(FactorGrantedAuthority.WEBAUTHN_AUTHORITY)
+                            .issuedAt(Instant.now().minus(VALIDITY).minusSeconds(1)).build()));
+
+            assertThat(result.isGranted()).isFalse();
+            assertThat(result).isInstanceOfSatisfying(FactorAuthorizationDecision.class, decision ->
+                    assertThat(decision.getFactorErrors()).singleElement().satisfies(error -> assertThat(error.isExpired()).isTrue()));
+        }
+
+        @Test
+        void grantsAdministratorWithConfirmedPasskey() {
+            assertThat(authorize("ROLE_ADMIN", FactorGrantedAuthority.PASSWORD_AUTHORITY,
+                    FactorGrantedAuthority.WEBAUTHN_AUTHORITY).isGranted()).isTrue();
+        }
+
+        @Test
+        void asksAdministratorForPasskeyAfterPasswordOrDiscordLogin() {
+            AuthorizationResult password = authorize("ROLE_ADMIN", FactorGrantedAuthority.PASSWORD_AUTHORITY);
+            AuthorizationResult discord = authorize("ROLE_ADMIN", FactorGrantedAuthority.AUTHORIZATION_CODE_AUTHORITY);
+
+            assertThat(List.of(password, discord)).allSatisfy(result -> {
+                assertThat(result.isGranted()).isFalse();
+                assertThat(result).isInstanceOfSatisfying(FactorAuthorizationDecision.class, decision ->
+                        assertThat(decision.getFactorErrors())
+                                .extracting(error -> error.getRequiredFactor().getAuthority())
+                                .containsExactly(FactorGrantedAuthority.WEBAUTHN_AUTHORITY));
+            });
+        }
+
+        @Test
+        void deniesNonAdministratorWithoutAskingForPasskey() {
+            AuthorizationResult result = authorize("ROLE_USER", FactorGrantedAuthority.PASSWORD_AUTHORITY);
+
+            assertThat(result.isGranted()).isFalse();
+            assertThat(result).isNotInstanceOf(FactorAuthorizationDecision.class);
+        }
+
+        @Test
+        void passkeyAloneIsNotEnough() {
+            assertThat(authorize("ROLE_USER", FactorGrantedAuthority.WEBAUTHN_AUTHORITY).isGranted()).isFalse();
         }
     }
 

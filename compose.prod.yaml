@@ -1,4 +1,5 @@
-# Production: the application and PostgreSQL on one host, behind a TLS reverse proxy (nginx, Caddy, ...) that
+# Production: the application, PostgreSQL and a daily backup job on one host, behind a TLS reverse proxy (Caddy, see
+# deploy/Caddyfile; nginx works too) that
 # forwards to 127.0.0.1:8080 and sends X-Forwarded-For/-Proto/-Host. A single instance only (sessions and rate-limit
 # counters are in memory).
 # Secrets (DB_PASSWORD, SMTP_PASSWORD, DISCORD_CLIENT_SECRET, SEKANKO_JWT_*_PASSWORD, ...) go to the .env file next
@@ -45,6 +46,46 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  # Daily gzip pg_dump into ./backups (host directory, create it with `mkdir -m 700 backups` before the first `up`).
+  # A dump is written to a .tmp file and renamed only after pg_dump succeeded, so a failed run never leaves a file that
+  # looks valid. No dump may outlive BACKUP_RETENTION_DAYS (privacy policy, section 5; the application reads the same
+  # variable from .env, so set it there, not only here; keep off-server copies to the same limit). The next run comes
+  # a day (plus the dump time) later, so each run deletes every dump older than N-1 days minus an hour of slack: a dump
+  # is deleted by the run about N-1 days after it was made, before the next run (when it would be N days old); N-1
+  # daily dumps are kept between runs.
+  backup:
+    image: postgres:17-alpine
+    container_name: sekankoauth-backup
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGDATABASE: ${DB_NAME:-sekanko_auth}
+      PGUSER: ${DB_USERNAME}
+      PGPASSWORD: ${DB_PASSWORD}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+    volumes:
+      - ./backups:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        umask 077
+        prune_after_min=$$(( (BACKUP_RETENTION_DAYS - 1) * 1440 - 60 ))
+        [ "$$prune_after_min" -ge 1 ] || prune_after_min=1
+        while true; do
+          f=/backups/sekanko_auth-$$(date -u +%Y%m%d-%H%M%S).sql.gz
+          if pg_dump -Z 6 -f "$$f.tmp"; then
+            mv "$$f.tmp" "$$f" && echo "backup ok: $$f"
+          else
+            echo "backup FAILED" >&2
+          fi
+          find /backups -name '*.tmp' -delete
+          find /backups -name 'sekanko_auth-*.sql.gz' -mmin +$$prune_after_min -delete
+          sleep 86400
+        done
 
 volumes:
   sekanko-auth-db-data:

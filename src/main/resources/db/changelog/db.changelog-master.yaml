@@ -44,3 +44,12 @@ databaseChangeLog:
   - include:
       file: changes/015-security-event-actor.sql
       relativeToChangelogFile: true
+  - include:
+      file: changes/016-announcement.sql
+      relativeToChangelogFile: true
+  - include:
+      file: changes/017-client-notification.sql
+      relativeToChangelogFile: true
+  - include:
+      file: changes/018-passkeys.sql
+      relativeToChangelogFile: true

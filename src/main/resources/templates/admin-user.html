@@ -116,6 +116,25 @@
                 </tbody>
             </table>
         </section>
+
+        <section class="account-section">
+            <h2 class="section-title" th:text="#{admin.user.delete.title}">Usuń konto</h2>
+            <p class="section-info" th:if="${ownAccount}" th:text="#{admin.user.delete.own}">Własnego konta nie usuwasz tutaj.</p>
+            <th:block th:unless="${ownAccount}">
+                <p class="section-info" th:text="#{admin.user.delete.info}">Usunięcie jest nieodwracalne.</p>
+                <form th:action="@{/admin/users/{id}/delete(id=${user.id})}" method="post">
+                    <div class="form-group">
+                        <label for="admin-delete-confirmation" th:text="#{admin.user.delete.confirmation(${user.login})}">Wpisz login konta</label>
+                        <input id="admin-delete-confirmation" type="text" name="confirmation" required autocomplete="off" maxlength="255">
+                    </div>
+                    <div class="form-group">
+                        <label for="admin-delete-reason" th:text="#{admin.user.delete.reason}">Przyczyna (opcjonalnie)</label>
+                        <input id="admin-delete-reason" type="text" name="reason" maxlength="500" autocomplete="off">
+                    </div>
+                    <button type="submit" class="btn btn-danger" th:text="#{admin.user.delete.submit}">Usuń konto na zawsze</button>
+                </form>
+            </th:block>
+        </section>
     </div>
 </body>
 </html>

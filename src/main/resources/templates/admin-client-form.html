@@ -49,6 +49,13 @@
             </div>
 
             <div class="form-group">
+                <label for="client-deletion-notification" th:text="#{admin.clients.notificationUri}">Adres powiadomień o usunięciu konta</label>
+                <input id="client-deletion-notification" type="url" th:field="*{accountDeletionNotificationUri}" th:errorclass="input-error" maxlength="2000" autocomplete="off">
+                <p class="form-footer-info" th:text="#{admin.clients.notificationUri.hint}">Opcjonalny.</p>
+                <p class="field-error" th:if="${#fields.hasErrors('accountDeletionNotificationUri')}" th:errors="*{accountDeletionNotificationUri}">Błąd</p>
+            </div>
+
+            <div class="form-group">
                 <span class="section-title" th:text="#{admin.clients.scopesLabel}">Zakresy</span>
                 <label class="checkbox-group"><input type="checkbox" checked disabled><span class="checkbox-text">openid</span></label>
                 <label class="checkbox-group"><input type="checkbox" th:field="*{profileScope}"><span class="checkbox-text">profile</span></label>

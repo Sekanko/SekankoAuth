@@ -4,7 +4,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
@@ -16,6 +15,7 @@ import org.springframework.stereotype.Service;
 import sekankodev.pl.sekankoauth.admin.dto.AdminClientForm;
 import sekankodev.pl.sekankoauth.admin.dto.AdminClientRow;
 import sekankodev.pl.sekankoauth.authserver.TokenProperties;
+import sekankodev.pl.sekankoauth.authserver.client.RegisteredClientQueries;
 import sekankodev.pl.sekankoauth.authserver.client.SekankoClientSettings;
 import sekankodev.pl.sekankoauth.common.util.SecureTokens;
 import sekankodev.pl.sekankoauth.role.RoleRepository;
@@ -29,7 +29,6 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -43,7 +42,8 @@ import java.util.stream.Collectors;
  * and the configured token lifetimes. A confidential client gets a generated secret, stored BCrypt-encoded; the
  * plain value is returned once, to be shown to the administrator, and is never logged or recorded. Editing keeps the id,
  * the secret and the token settings. There is no deletion: a disabled client gets no new authorizations and its
- * refresh tokens stop working, and deleting would leave authorizations and consents behind.
+ * refresh tokens stop working, and deleting would leave authorizations and consents behind (and pending account
+ * deletion notifications: a client that is disabled or has no notification URI is dropped from them at delivery).
  * Every change is published as {@link OAuthClientChangedEvent} (recorded in the security event log).
  */
 @Slf4j
@@ -79,7 +79,7 @@ public class AdminClientService {
     public enum SecretStatus { RESET, NOT_FOUND, PUBLIC_CLIENT }
 
     private final RegisteredClientRepository clientRepository;
-    private final JdbcTemplate jdbcTemplate;
+    private final RegisteredClientQueries clientQueries;
     private final SekankoUserRepository userRepo;
     private final RoleRepository roleRepo;
     private final PasswordEncoder passwordEncoder;
@@ -87,15 +87,7 @@ public class AdminClientService {
     private final ApplicationEventPublisher eventPublisher;
 
     public List<AdminClientRow> list() {
-        return allClients().stream().map(AdminClientService::toRow).toList();
-    }
-
-    private List<RegisteredClient> allClients() {
-        return jdbcTemplate.queryForList("SELECT client_id FROM oauth2_registered_client ORDER BY client_name, client_id", String.class)
-                .stream()
-                .map(clientRepository::findByClientId)
-                .filter(Objects::nonNull)
-                .toList();
+        return clientQueries.findAll().stream().map(AdminClientService::toRow).toList();
     }
 
     /**
@@ -181,7 +173,7 @@ public class AdminClientService {
      */
     List<FieldProblem> validate(AdminClientForm form, String editedClientId) {
         List<FieldProblem> problems = new ArrayList<>();
-        List<RegisteredClient> clients = allClients();
+        List<RegisteredClient> clients = clientQueries.findAll();
         if (editedClientId == null) {
             String clientId = StringUtils.defaultString(form.getClientId());
             if (!CLIENT_ID.matcher(clientId).matches()) {
@@ -220,6 +212,10 @@ public class AdminClientService {
                 problems.add(new FieldProblem("customScopes", "admin.clients.error.scopeResourceIsClient"));
             }
         }
+        String notificationUri = StringUtils.strip(form.getAccountDeletionNotificationUri());
+        if (StringUtils.isNotEmpty(notificationUri) && !isAllowedUri(notificationUri)) {
+            problems.add(new FieldProblem("accountDeletionNotificationUri", "admin.clients.error.notificationUri"));
+        }
         String role = StringUtils.strip(form.getRequiredRole());
         if (StringUtils.isNotEmpty(role) && roleRepo.findByName(role).isEmpty()) {
             problems.add(new FieldProblem("requiredRole", "admin.clients.error.role"));
@@ -238,7 +234,8 @@ public class AdminClientService {
     }
 
     /**
-     * Redirect URIs must be absolute, without a fragment, over https; plain http only for a local development address.
+     * Redirect and notification URIs must be absolute, without a fragment or user info, over https; plain http only
+     * for a local development address.
      */
     static boolean isAllowedUri(String value) {
         try {
@@ -264,12 +261,18 @@ public class AdminClientService {
         }
         scopes.addAll(words(form.getCustomScopes()));
         String role = StringUtils.trimToNull(form.getRequiredRole());
+        String notificationUri = StringUtils.trimToNull(form.getAccountDeletionNotificationUri());
         settings.requireAuthorizationConsent(form.isRequireConsent())
                 .settings(map -> {
                     if (role == null) {
                         map.remove(SekankoClientSettings.REQUIRED_ROLE);
                     } else {
                         map.put(SekankoClientSettings.REQUIRED_ROLE, role);
+                    }
+                    if (notificationUri == null) {
+                        map.remove(SekankoClientSettings.ACCOUNT_DELETION_NOTIFICATION_URI);
+                    } else {
+                        map.put(SekankoClientSettings.ACCOUNT_DELETION_NOTIFICATION_URI, notificationUri);
                     }
                     map.put(SekankoClientSettings.DISABLED, form.isDisabled());
                 });
@@ -289,7 +292,8 @@ public class AdminClientService {
     private static AdminClientRow toRow(RegisteredClient client) {
         return new AdminClientRow(client.getClientId(), client.getClientName(), client.getClientSecret() != null,
                 SekankoClientSettings.isDisabled(client.getClientSettings()), client.getScopes(),
-                SekankoClientSettings.requiredRole(client.getClientSettings()));
+                SekankoClientSettings.requiredRole(client.getClientSettings()),
+                SekankoClientSettings.accountDeletionNotificationUri(client.getClientSettings()));
     }
 
     private static AdminClientForm toForm(RegisteredClient client) {
@@ -298,6 +302,7 @@ public class AdminClientService {
         return new AdminClientForm(
                 client.getClientId(), client.getClientName(), client.getClientSecret() != null,
                 String.join("\n", client.getRedirectUris()), String.join("\n", client.getPostLogoutRedirectUris()),
+                StringUtils.defaultString(SekankoClientSettings.accountDeletionNotificationUri(client.getClientSettings())),
                 client.getScopes().contains(OidcScopes.PROFILE), client.getScopes().contains(OidcScopes.EMAIL),
                 String.join("\n", custom), client.getClientSettings().isRequireAuthorizationConsent(),
                 StringUtils.defaultString(SekankoClientSettings.requiredRole(client.getClientSettings())),

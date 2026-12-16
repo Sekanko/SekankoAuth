@@ -95,7 +95,19 @@ class AdminUserDetailViewControllerTest {
 
             assertThat(model)
                     .containsEntry("user", ROW).containsEntry("roles", roles).containsEntry("sessions", sessions)
-                    .containsEntry("apps", apps).containsEntry("events", List.of(new AdminSecurityEventRow(at, "ACCOUNT_BLOCKED", "10.0.0.1", "root", "reason: spam"))).containsEntry("timeZone", ZoneId.of("UTC"));
+                    .containsEntry("apps", apps).containsEntry("events", List.of(new AdminSecurityEventRow(at, "ACCOUNT_BLOCKED", "10.0.0.1", "root", "reason: spam"))).containsEntry("timeZone", ZoneId.of("UTC"))
+                    .containsEntry("ownAccount", false);
+        }
+
+        @Test
+        void marksTheOwnAccountOfTheAdministrator() {
+            ReflectionTestUtils.setField(controller, "timeZone", ZoneId.of("UTC"));
+            when(adminUserService.find(ID)).thenReturn(Optional.of(ROW));
+
+            controller.detail(ID, UsernamePasswordAuthenticationToken.authenticated("Johnny", null, List.of()), model,
+                    Locale.ROOT, redirectAttributes);
+
+            assertThat(model).containsEntry("ownAccount", true);
         }
 
         @Test
@@ -223,6 +235,42 @@ class AdminUserDetailViewControllerTest {
             assertThat(controller.forcePasswordReset(ID, ADMIN, redirectAttributes)).isEqualTo("redirect:/admin/users");
 
             assertFlash("admin.users.notFound", false);
+        }
+    }
+
+    @Nested
+    class DeleteAccount {
+
+        @Test
+        void deletesAndGoesBackToTheList() {
+            when(adminUserService.delete(ID, "root", "johnny", "spam")).thenReturn(AdminUserService.DeleteResult.DELETED);
+
+            assertThat(controller.deleteAccount(ID, "johnny", "spam", ADMIN, redirectAttributes)).isEqualTo("redirect:/admin/users");
+
+            assertFlash("admin.user.deleted", true);
+        }
+
+        @Test
+        void goesBackToTheListForUnknownAccount() {
+            when(adminUserService.delete(ID, "root", "johnny", null)).thenReturn(AdminUserService.DeleteResult.NOT_FOUND);
+
+            assertThat(controller.deleteAccount(ID, "johnny", null, ADMIN, redirectAttributes)).isEqualTo("redirect:/admin/users");
+
+            assertFlash("admin.users.notFound", false);
+        }
+
+        @ParameterizedTest
+        @CsvSource({
+                "OWN_ACCOUNT, admin.user.deleteOwnAccount",
+                "WRONG_CONFIRMATION, admin.user.deleteWrongConfirmation",
+                "REASON_TOO_LONG, admin.user.deleteReasonTooLong"
+        })
+        void staysOnTheAccountWhenRefused(AdminUserService.DeleteResult result, String message) {
+            when(adminUserService.delete(ID, "root", "x", null)).thenReturn(result);
+
+            assertThat(controller.deleteAccount(ID, "x", null, ADMIN, redirectAttributes)).isEqualTo(DETAIL);
+
+            assertFlash(message, false);
         }
     }
 }
