@@ -17,11 +17,19 @@ import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.ui.ExtendedModelMap;
+import org.springframework.validation.BeanPropertyBindingResult;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 import sekankodev.pl.sekankoauth.MessageKeys;
 import sekankodev.pl.sekankoauth.emailverification.EmailVerificationService;
 import sekankodev.pl.sekankoauth.emailverification.EmailVerificationService.ResendResult;
+import sekankodev.pl.sekankoauth.emailverification.EmailVerificationService.EmailChangeResult;
+import sekankodev.pl.sekankoauth.emailverification.dto.ChangeEmailForm;
 import sekankodev.pl.sekankoauth.security.passkey.service.PasskeyService;
+import sekankodev.pl.sekankoauth.security.ratelimit.PasswordCheckLimiter;
+import sekankodev.pl.sekankoauth.user.dto.ChangePasswordForm;
+import sekankodev.pl.sekankoauth.user.service.PasswordChangeService;
+import sekankodev.pl.sekankoauth.user.service.PasswordChangeService.PasswordChangeResult;
 import sekankodev.pl.sekankoauth.security.session.service.UserSessionService;
 import sekankodev.pl.sekankoauth.security.session.service.UserSessionService.UserSession;
 import sekankodev.pl.sekankoauth.user.service.AccountDeletionService;
@@ -38,6 +46,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -59,6 +68,10 @@ class AccountViewControllerTest {
     private UserSessionService userSessionService;
     @Mock
     private PasskeyService passkeyService;
+    @Mock
+    private PasswordCheckLimiter passwordCheckLimiter;
+    @Mock
+    private PasswordChangeService passwordChangeService;
 
     @InjectMocks
     private AccountViewController controller;
@@ -229,6 +242,119 @@ class AccountViewControllerTest {
             when(accountDeletionService.deleteAccount("johnny", "bad", null)).thenReturn(DeletionResult.DELETED);
 
             assertThat(delete(true)).isEqualTo("redirect:/login?deleted");
+            verify(passwordCheckLimiter).reset("johnny");
+        }
+
+        @Test
+        void countsAWrongPassword() {
+            when(accountDeletionService.deleteAccount("johnny", "bad", null)).thenReturn(DeletionResult.WRONG_PASSWORD);
+
+            delete(false);
+
+            verify(passwordCheckLimiter).recordFailure("johnny");
+        }
+
+        @Test
+        void refusesWithoutCheckingThePasswordWhenBlocked() {
+            when(passwordCheckLimiter.isBlocked("johnny")).thenReturn(true);
+
+            assertThat(delete(false)).isEqualTo("redirect:/account");
+
+            assertThat(redirectAttributes.getFlashAttributes().get("accountMessage"))
+                    .isEqualTo("account.error.tooManyPasswordAttempts");
+            verifyNoInteractions(accountDeletionService);
+        }
+    }
+
+    @Nested
+    class ChangePassword {
+        private final ExtendedModelMap model = new ExtendedModelMap();
+        private final RedirectAttributesModelMap redirectAttributes = new RedirectAttributesModelMap();
+        private final ChangePasswordForm form = new ChangePasswordForm("old", "new-secret1");
+        private final BindingResult bindingResult = new BeanPropertyBindingResult(form, "passwordForm");
+
+        private String change() {
+            return controller.changePassword(JOHNNY, form, bindingResult, model, Locale.ROOT, redirectAttributes);
+        }
+
+        @Test
+        void countsAWrongPassword() {
+            when(userQueryService.getAccountSummary("johnny")).thenReturn(AccountSummary.unknown("johnny"));
+            when(passwordChangeService.changePassword("johnny", "old", "new-secret1")).thenReturn(PasswordChangeResult.WRONG_PASSWORD);
+
+            assertThat(change()).isEqualTo("account/account");
+
+            verify(passwordCheckLimiter).recordFailure("johnny");
+            assertThat(bindingResult.getFieldError("currentPassword").getCode()).isEqualTo("account.error.wrongPassword");
+        }
+
+        @Test
+        void clearsTheCounterAfterASuccessfulChange() {
+            when(passwordChangeService.changePassword("johnny", "old", "new-secret1")).thenReturn(PasswordChangeResult.CHANGED);
+
+            assertThat(change()).isEqualTo("redirect:/account");
+
+            verify(passwordCheckLimiter).reset("johnny");
+        }
+
+        @Test
+        void refusesWithoutCheckingThePasswordWhenBlocked() {
+            when(userQueryService.getAccountSummary("johnny")).thenReturn(AccountSummary.unknown("johnny"));
+            when(passwordCheckLimiter.isBlocked("johnny")).thenReturn(true);
+
+            assertThat(change()).isEqualTo("account/account");
+
+            assertThat(bindingResult.getGlobalError().getCode()).isEqualTo("account.error.tooManyPasswordAttempts");
+            verifyNoInteractions(passwordChangeService);
+        }
+
+        @Test
+        void limitMessageExists() {
+            assertThat(MessageKeys.all()).contains("account.error.tooManyPasswordAttempts");
+        }
+    }
+
+    @Nested
+    class ChangeEmail {
+        private final ExtendedModelMap model = new ExtendedModelMap();
+        private final RedirectAttributesModelMap redirectAttributes = new RedirectAttributesModelMap();
+        private final ChangeEmailForm form = new ChangeEmailForm("new@example.com", "old");
+        private final BindingResult bindingResult = new BeanPropertyBindingResult(form, "emailForm");
+
+        private String change() {
+            return controller.changeEmail(JOHNNY, form, bindingResult, model, Locale.ROOT, redirectAttributes);
+        }
+
+        @Test
+        void countsAWrongPassword() {
+            when(userQueryService.getAccountSummary("johnny")).thenReturn(AccountSummary.unknown("johnny"));
+            when(emailVerificationService.requestEmailChange("johnny", "new@example.com", "old"))
+                    .thenReturn(EmailChangeResult.WRONG_PASSWORD);
+
+            change();
+
+            verify(passwordCheckLimiter).recordFailure("johnny");
+        }
+
+        @Test
+        void clearsTheCounterAfterASuccessfulRequest() {
+            when(emailVerificationService.requestEmailChange("johnny", "new@example.com", "old"))
+                    .thenReturn(EmailChangeResult.SENT);
+
+            assertThat(change()).isEqualTo("redirect:/account");
+
+            verify(passwordCheckLimiter).reset("johnny");
+        }
+
+        @Test
+        void refusesWithoutCheckingThePasswordWhenBlocked() {
+            when(userQueryService.getAccountSummary("johnny")).thenReturn(AccountSummary.unknown("johnny"));
+            when(passwordCheckLimiter.isBlocked("johnny")).thenReturn(true);
+
+            assertThat(change()).isEqualTo("account/account");
+
+            assertThat(bindingResult.getGlobalError().getCode()).isEqualTo("account.error.tooManyPasswordAttempts");
+            verifyNoInteractions(emailVerificationService);
         }
     }
 }

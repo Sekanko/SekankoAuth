@@ -32,7 +32,7 @@
 
             <div class="form-group">
                 <label for="register-username">Nazwa użytkownika<span class="optional-label">(opcjonalne)</span></label>
-                <input id="register-username" type="text" th:field="*{username}" th:errorclass="input-error" placeholder="Np. Marian Śmigły">
+                <input id="register-username" type="text" th:field="*{username}" th:errorclass="input-error" placeholder="Np. Marian Śmigły" maxlength="50">
                 <p class="field-error" th:if="${#fields.hasErrors('username')}" th:errors="*{username}">Błąd nazwy użytkownika</p>
             </div>
 

@@ -36,7 +36,7 @@ class SecurityEventTransmitterTest {
         void setUp() {
             RestClient.Builder builder = RestClient.builder();
             server = MockRestServiceServer.bindTo(builder).build();
-            transmitter = new SecurityEventTransmitter(builder.build());
+            transmitter = new SecurityEventTransmitter(builder.build(), new NotificationAddressPolicy(true));
         }
 
         @Test
@@ -60,6 +60,20 @@ class SecurityEventTransmitterTest {
             transmitter.send(URI, "a.b.c");
 
             server.verify();
+        }
+
+        @Test
+        void refusesANonPublicAddressWithoutSending() {
+            RestClient.Builder builder = RestClient.builder();
+            MockRestServiceServer strict = MockRestServiceServer.bindTo(builder).build();
+            SecurityEventTransmitter guarded = new SecurityEventTransmitter(builder.build(),
+                    new NotificationAddressPolicy(false, host -> new java.net.InetAddress[]{
+                            java.net.InetAddress.getByAddress(new byte[]{10, 0, 0, 5})}));
+
+            assertThatThrownBy(() -> guarded.send(URI, "a.b.c")).isInstanceOf(RestClientException.class)
+                    .hasMessageContaining("not allowed");
+
+            strict.verify();
         }
 
         @Test

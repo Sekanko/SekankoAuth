@@ -15,6 +15,7 @@ import sekankodev.pl.sekankoauth.discord.event.DiscordUnlinkedEvent;
 import sekankodev.pl.sekankoauth.security.passkey.event.PasskeyRegisteredEvent;
 import sekankodev.pl.sekankoauth.security.passkey.event.PasskeyRemovedEvent;
 import sekankodev.pl.sekankoauth.user.event.AccountBlockedEvent;
+import sekankodev.pl.sekankoauth.user.event.RegistrationOnTakenEmailEvent;
 import sekankodev.pl.sekankoauth.user.event.AccountDeletedEvent;
 import sekankodev.pl.sekankoauth.user.event.CredentialsChangedEvent;
 import sekankodev.pl.sekankoauth.user.event.EmailChangedEvent;
@@ -200,6 +201,18 @@ class AccountNotificationServiceTest {
             service.onAccountDeleted(new AccountDeletedEvent(UUID.randomUUID(), "johnny", null, "Johnny", null, null));
 
             verifyNoInteractions(mailService);
+        }
+    }
+
+    @Nested
+    class OnRegistrationOnTakenEmail {
+
+        @Test
+        void warnsTheOwnerAtTheTakenAddress() {
+            service.onRegistrationOnTakenEmail(new RegistrationOnTakenEmailEvent("j@x.pl", "Johnny"));
+
+            assertSent("j@x.pl");
+            assertThat(text.getValue()).contains("Cześć Johnny").contains("resetowania hasła");
         }
     }
 

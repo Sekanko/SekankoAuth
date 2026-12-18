@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.function.Predicate;
 
 /**
  * In-memory counter of attempts per key (IP address, login) in a time window. State is lost on restart and
@@ -89,6 +90,13 @@ public class AttemptCounter {
 
     public void reset(String key) {
         windows.remove(key);
+    }
+
+    /**
+     * Removes every key matching the predicate.
+     */
+    public void resetMatching(Predicate<String> keys) {
+        windows.keySet().removeIf(keys);
     }
 
     private boolean isExpired(Window current, Instant now) {

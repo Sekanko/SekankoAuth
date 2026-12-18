@@ -127,6 +127,7 @@ public class AdminUserDetailViewController {
         }
         flash(redirectAttributes, switch (result) {
             case OWN_ACCOUNT -> "admin.user.deleteOwnAccount";
+            case ADMIN_ACCOUNT -> "admin.user.deleteAdminAccount";
             case WRONG_CONFIRMATION -> "admin.user.deleteWrongConfirmation";
             case REASON_TOO_LONG -> "admin.user.deleteReasonTooLong";
             case DELETED, NOT_FOUND -> throw new IllegalStateException("handled above");
@@ -145,6 +146,7 @@ public class AdminUserDetailViewController {
             case ROLE_NOT_FOUND -> "admin.roles.notFound";
             case BASE_ROLE -> "admin.roles.baseRole";
             case OWN_ADMIN_ROLE -> "admin.roles.ownAdminRole";
+            case OTHER_ADMIN_ROLE -> "admin.roles.otherAdminRole";
             case USER_NOT_FOUND -> throw new IllegalStateException("handled above");
         }, result == RoleResult.CHANGED);
         return redirectToDetail(id);

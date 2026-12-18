@@ -17,6 +17,7 @@ import sekankodev.pl.sekankoauth.user.event.AccountBlockedEvent;
 import sekankodev.pl.sekankoauth.user.event.AccountDeletedEvent;
 import sekankodev.pl.sekankoauth.user.event.CredentialsChangedEvent;
 import sekankodev.pl.sekankoauth.user.event.EmailChangedEvent;
+import sekankodev.pl.sekankoauth.user.event.RegistrationOnTakenEmailEvent;
 
 /**
  * Tells the account owner about security-relevant changes, so an account takeover does not go unnoticed.
@@ -92,6 +93,15 @@ public class AccountNotificationService {
                         + "dziennika zdarzeń bezpieczeństwa (np. logowania z adresem IP) zachowujemy jeszcze przez "
                         + DurationFormatter.format(retention.auditRetention())
                         + " od zdarzenia, zgodnie z polityką prywatności.");
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onRegistrationOnTakenEmail(RegistrationOnTakenEmailEvent event) {
+        send(event.email(), event.displayName(), "Ktoś próbował założyć konto z Twoim adresem e-mail",
+                "Ktoś próbował zarejestrować nowe konto w SekankoAuth, używając adresu e-mail Twojego konta. "
+                        + "Nic się nie zmieniło. Jeśli to Ty i nie pamiętasz hasła, użyj opcji resetowania hasła "
+                        + "na stronie logowania. Jeśli to nie Ty, zignoruj tę wiadomość.");
     }
 
     @Async

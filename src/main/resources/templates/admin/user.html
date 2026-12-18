@@ -120,7 +120,8 @@
         <section class="account-section">
             <h2 class="section-title" th:text="#{admin.user.delete.title}">Usuń konto</h2>
             <p class="section-info" th:if="${ownAccount}" th:text="#{admin.user.delete.own}">Własnego konta nie usuwasz tutaj.</p>
-            <th:block th:unless="${ownAccount}">
+            <p class="section-info" th:if="${!ownAccount and user.admin}" th:text="#{admin.user.delete.admin}">Konta administratora nie usuniesz w panelu.</p>
+            <th:block th:unless="${ownAccount or user.admin}">
                 <p class="section-info" th:text="#{admin.user.delete.info}">Usunięcie jest nieodwracalne.</p>
                 <form th:action="@{/admin/users/{id}/delete(id=${user.id})}" method="post">
                     <div class="form-group">

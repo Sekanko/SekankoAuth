@@ -23,6 +23,7 @@ import sekankodev.pl.sekankoauth.admin.service.AdminClientService.Status;
 import sekankodev.pl.sekankoauth.admin.dto.AdminClientForm;
 import sekankodev.pl.sekankoauth.admin.dto.AdminClientRow;
 import sekankodev.pl.sekankoauth.authserver.config.TokenProperties;
+import sekankodev.pl.sekankoauth.clientnotification.NotificationAddressPolicy;
 import sekankodev.pl.sekankoauth.authserver.client.OAuthClientChangedEvent;
 import sekankodev.pl.sekankoauth.authserver.client.RegisteredClientQueries;
 import sekankodev.pl.sekankoauth.authserver.client.SekankoClientSettings;
@@ -59,12 +60,17 @@ class AdminClientServiceTest {
     @Mock
     private ApplicationEventPublisher eventPublisher;
 
+    @Mock
+    private NotificationAddressPolicy addressPolicy;
+
     private AdminClientService service;
 
     @BeforeEach
     void setUp() {
         service = new AdminClientService(clientRepository, clientQueries, userRepo, roleRepo, passwordEncoder,
-                new TokenProperties(Duration.ofMinutes(15), Duration.ofDays(30), Duration.ofMinutes(5)), eventPublisher);
+                new TokenProperties(Duration.ofMinutes(15), Duration.ofDays(30), Duration.ofMinutes(5)), eventPublisher,
+                addressPolicy);
+        lenient().when(addressPolicy.isAllowed(anyString())).thenReturn(true);
     }
 
     private static AdminClientForm form(String clientId, boolean confidential) {
@@ -325,6 +331,16 @@ class AdminClientServiceTest {
 
             assertThat(service.validate(form, null))
                     .containsExactly(new FieldProblem("accountDeletionNotificationUri", "admin.clients.error.notificationUri"));
+        }
+
+        @Test
+        void rejectsNotificationUriOfNonPublicHost() {
+            when(addressPolicy.isAllowed("internal.example.com")).thenReturn(false);
+            AdminClientForm form = form("my-app", true);
+            form.setAccountDeletionNotificationUri("https://internal.example.com/events");
+
+            assertThat(service.validate(form, null)).containsExactly(
+                    new FieldProblem("accountDeletionNotificationUri", "admin.clients.error.notificationUriAddress"));
         }
 
         @ParameterizedTest

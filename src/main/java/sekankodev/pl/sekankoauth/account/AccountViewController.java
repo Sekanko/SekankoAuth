@@ -27,6 +27,7 @@ import sekankodev.pl.sekankoauth.emailverification.EmailVerificationService.Rese
 import sekankodev.pl.sekankoauth.emailverification.dto.ChangeEmailForm;
 import sekankodev.pl.sekankoauth.legal.TermsAcceptanceViewController;
 import sekankodev.pl.sekankoauth.security.passkey.service.PasskeyService;
+import sekankodev.pl.sekankoauth.security.ratelimit.PasswordCheckLimiter;
 import sekankodev.pl.sekankoauth.security.session.service.UserSessionService;
 import sekankodev.pl.sekankoauth.user.service.AccountDeletionService;
 import sekankodev.pl.sekankoauth.user.service.AccountDeletionService.DeletionResult;
@@ -62,6 +63,7 @@ public class AccountViewController {
 
     static final String PASSWORD_FORM = "passwordForm";
     static final String EMAIL_FORM = "emailForm";
+    static final String TOO_MANY_PASSWORD_ATTEMPTS = "account.error.tooManyPasswordAttempts";
 
     private static final String VIEW = "account/account";
     private static final String REDIRECT_TO_ACCOUNT = "redirect:" + ACCOUNT_URL;
@@ -75,6 +77,7 @@ public class AccountViewController {
     private final ConnectedApps connectedApps;
     private final UserSessionService userSessionService;
     private final PasskeyService passkeyService;
+    private final PasswordCheckLimiter passwordCheckLimiter;
 
     @Value("${sekanko.admin.role}")
     private String adminRole;
@@ -115,9 +118,13 @@ public class AccountViewController {
             Locale locale,
             RedirectAttributes redirectAttributes
     ) {
-        if (!bindingResult.hasErrors()) {
+        if (!bindingResult.hasErrors() && passwordCheckLimiter.isBlocked(authentication.getName())) {
+            bindingResult.reject(TOO_MANY_PASSWORD_ATTEMPTS);
+        } else if (!bindingResult.hasErrors()) {
             PasswordChangeResult result = passwordChangeService.changePassword(
                     authentication.getName(), form.currentPassword(), form.newPassword());
+            countPasswordCheck(authentication.getName(), result == PasswordChangeResult.WRONG_PASSWORD,
+                    result == PasswordChangeResult.CHANGED);
             switch (result) {
                 case CHANGED -> {
                     redirectAttributes.addFlashAttribute("accountMessage", "account.password.changed");
@@ -142,9 +149,13 @@ public class AccountViewController {
             Locale locale,
             RedirectAttributes redirectAttributes
     ) {
-        if (!bindingResult.hasErrors()) {
+        if (!bindingResult.hasErrors() && passwordCheckLimiter.isBlocked(authentication.getName())) {
+            bindingResult.reject(TOO_MANY_PASSWORD_ATTEMPTS);
+        } else if (!bindingResult.hasErrors()) {
             EmailChangeResult result = emailVerificationService.requestEmailChange(
                     authentication.getName(), form.newEmail(), form.currentPassword());
+            countPasswordCheck(authentication.getName(), result == EmailChangeResult.WRONG_PASSWORD,
+                    result == EmailChangeResult.SENT || result == EmailChangeResult.FAILED);
             switch (result) {
                 case SENT -> {
                     redirectAttributes.addFlashAttribute("accountMessage", "account.email.sent");
@@ -212,12 +223,18 @@ public class AccountViewController {
             HttpServletResponse response,
             RedirectAttributes redirectAttributes
     ) {
-        DeletionResult result = accountDeletionService.deleteAccount(authentication.getName(), currentPassword, confirmation);
+        DeletionResult result = passwordCheckLimiter.isBlocked(authentication.getName())
+                ? null
+                : accountDeletionService.deleteAccount(authentication.getName(), currentPassword, confirmation);
+        if (result != null) {
+            countPasswordCheck(authentication.getName(), result == DeletionResult.WRONG_PASSWORD,
+                    result == DeletionResult.DELETED);
+        }
         if (result == DeletionResult.DELETED) {
             new SecurityContextLogoutHandler().logout(request, response, authentication);
             return "redirect:/login?deleted";
         }
-        redirectAttributes.addFlashAttribute("accountMessage", switch (result) {
+        redirectAttributes.addFlashAttribute("accountMessage", result == null ? TOO_MANY_PASSWORD_ATTEMPTS : switch (result) {
             case WRONG_PASSWORD -> "account.error.wrongPassword";
             case WRONG_CONFIRMATION -> "account.delete.wrongConfirmation";
             default -> "account.delete.failed";
@@ -225,6 +242,17 @@ public class AccountViewController {
         redirectAttributes.addFlashAttribute("accountSuccess", false);
         redirectAttributes.addFlashAttribute("openSection", "delete");
         return fromTerms ? "redirect:" + TermsAcceptanceViewController.ACCEPT_URL : REDIRECT_TO_ACCOUNT;
+    }
+
+    /**
+     * Failed current-password checks count against the limit of the user; a successful one clears it.
+     */
+    private void countPasswordCheck(String login, boolean wrongPassword, boolean success) {
+        if (wrongPassword) {
+            passwordCheckLimiter.recordFailure(login);
+        } else if (success) {
+            passwordCheckLimiter.reset(login);
+        }
     }
 
     /**

@@ -272,6 +272,19 @@ class AdminUserServiceTest {
         }
 
         @Test
+        void refusesAnotherAdministratorsAccount() {
+            Role admin = new Role();
+            admin.setName("ROLE_ADMIN");
+            SekankoUser user = user();
+            user.setRoles(Set.of(admin));
+            when(userRepo.findById(USER_ID)).thenReturn(Optional.of(user));
+
+            assertThat(service.delete(USER_ID, "boss", "johnny", null)).isEqualTo(DeleteResult.ADMIN_ACCOUNT);
+
+            verifyNoInteractions(accountDeletionService);
+        }
+
+        @Test
         void refusesTooLongReason() {
             assertThat(service.delete(USER_ID, "boss", "johnny", "x".repeat(AdminUserService.MAX_REASON_LENGTH + 1)))
                     .isEqualTo(DeleteResult.REASON_TOO_LONG);

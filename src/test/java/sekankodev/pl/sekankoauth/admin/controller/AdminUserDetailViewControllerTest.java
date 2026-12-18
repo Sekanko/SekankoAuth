@@ -158,7 +158,8 @@ class AdminUserDetailViewControllerTest {
                 "UNCHANGED,      admin.roles.unchanged,    false",
                 "ROLE_NOT_FOUND, admin.roles.notFound,     false",
                 "BASE_ROLE,      admin.roles.baseRole,     false",
-                "OWN_ADMIN_ROLE, admin.roles.ownAdminRole, false"
+                "OWN_ADMIN_ROLE, admin.roles.ownAdminRole, false",
+                "OTHER_ADMIN_ROLE, admin.roles.otherAdminRole, false"
         })
         void redirectsBackToThePageWithResultMessage(RoleResult result, String message, boolean success) {
             when(adminRoleService.revoke(ID, "ROLE_EDITOR", "root")).thenReturn(result);
@@ -264,6 +265,7 @@ class AdminUserDetailViewControllerTest {
         @ParameterizedTest
         @CsvSource({
                 "OWN_ACCOUNT, admin.user.deleteOwnAccount",
+                "ADMIN_ACCOUNT, admin.user.deleteAdminAccount",
                 "WRONG_CONFIRMATION, admin.user.deleteWrongConfirmation",
                 "REASON_TOO_LONG, admin.user.deleteReasonTooLong"
         })

@@ -13,6 +13,7 @@ import sekankodev.pl.sekankoauth.common.util.EmailNormalizer;
 import sekankodev.pl.sekankoauth.role.Role;
 import sekankodev.pl.sekankoauth.role.RoleService;
 import sekankodev.pl.sekankoauth.user.dto.RegisterRequest;
+import sekankodev.pl.sekankoauth.user.event.RegistrationOnTakenEmailEvent;
 import sekankodev.pl.sekankoauth.user.event.UserRegisteredEvent;
 import sekankodev.pl.sekankoauth.user.exception.UserAlreadyExistsException;
 import sekankodev.pl.sekankoauth.user.model.SekankoUser;
@@ -43,9 +44,11 @@ public class UserRegistrationService {
      * Publishes {@link UserRegisteredEvent} when the account has an e-mail address (it needs verification).
      *
      * An e-mail address only counts as taken once its owner has verified it, so an address typed in by someone
-     * else does not lock the real owner out.
+     * else does not lock the real owner out. When only the e-mail is taken the call returns normally and creates
+     * nothing (the form must not reveal which addresses have an account); the owner gets a notice instead
+     * ({@link RegistrationOnTakenEmailEvent}).
      *
-     * @throws UserAlreadyExistsException when the login (case-insensitive), username or verified e-mail is taken,
+     * @throws UserAlreadyExistsException when the login (case-insensitive) or username is taken,
      *                                    the login uses the prefix reserved for Discord accounts,
      *                                    or it is reserved ({@link ReservedLogins}, e.g. a client id)
      */
@@ -57,8 +60,16 @@ public class UserRegistrationService {
 
         if (Strings.CI.startsWith(login, SekankoUser.DISCORD_LOGIN_PREFIX)
                 || reservedLogins.isReserved(login)
-                || userRepo.existsByLoginOrUsernameOrEmail(login, username, email)) {
+                || userRepo.existsByLoginOrUsername(login, username)) {
             throw new UserAlreadyExistsException();
+        }
+
+        SekankoUser emailOwner = email == null ? null : userRepo.findByEmailAndEmailVerifiedTrue(email).orElse(null);
+        if (emailOwner != null) {
+            // same work as a real registration, so the response time does not give the address away
+            passwordEncoder.encode(request.password());
+            eventPublisher.publishEvent(new RegistrationOnTakenEmailEvent(email, emailOwner.getDisplayName()));
+            return;
         }
 
         SekankoUser newUser = new SekankoUser()

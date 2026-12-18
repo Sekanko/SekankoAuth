@@ -3,6 +3,8 @@ package sekankodev.pl.sekankoauth.security.ratelimit;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.web.authentication.WebAuthenticationDetails;
 import org.springframework.security.authentication.event.AuthenticationFailureBadCredentialsEvent;
 import org.springframework.security.authentication.event.AuthenticationSuccessEvent;
 import org.springframework.stereotype.Service;
@@ -14,10 +16,17 @@ import java.util.Locale;
  * Temporary lock of a login after too many wrong passwords (in memory). The lock lasts from the last failed
  * attempt; it is counted for every login, existing or not, so the lock message does not reveal which accounts exist.
  * Logins are compared case-insensitively, like everywhere else.
+ * <p>
+ * The lock is per login and client IP address, so someone who only knows a login cannot keep the owner locked
+ * out from elsewhere. (A distributed guessing attack is not slowed down by it; the per-IP request limit and the
+ * password policy cover that.)
  */
 @Slf4j
 @Service
 public class LoginAttemptService {
+    private static final String UNKNOWN_ADDRESS = "unknown";
+    private static final char KEY_SEPARATOR = '\n';
+
     private final AttemptCounter failures;
 
     public LoginAttemptService(RateLimitProperties properties) {
@@ -25,13 +34,16 @@ public class LoginAttemptService {
         this.failures = new AttemptCounter(lock.maxAttempts(), lock.window(), true, Clock.systemUTC());
     }
 
-    public boolean isLocked(String login) {
-        return login != null && failures.isLimitReached(key(login));
+    public boolean isLocked(String login, String ip) {
+        return login != null && failures.isLimitReached(key(login, ip));
     }
 
+    /**
+     * Lifts the lock of the login for every IP address (after a password reset).
+     */
     public void reset(String login) {
         if (login != null) {
-            failures.reset(key(login));
+            failures.resetMatching(key -> key.startsWith(loginPrefix(login)));
         }
     }
 
@@ -42,20 +54,41 @@ public class LoginAttemptService {
     public void onBadCredentials(AuthenticationFailureBadCredentialsEvent event) {
         if (event.getAuthentication() instanceof UsernamePasswordAuthenticationToken authentication
                 && authentication.getName() != null) {
-            String key = key(authentication.getName());
+            String key = key(authentication.getName(), remoteAddress(authentication));
             failures.record(key);
             if (failures.isLimitReached(key)) {
-                log.warn("Login '{}' temporarily locked after too many failed attempts", authentication.getName());
+                log.warn("Login {} temporarily locked after too many failed attempts", mask(authentication.getName()));
             }
         }
     }
 
     @EventListener
     public void onSuccess(AuthenticationSuccessEvent event) {
-        reset(event.getAuthentication().getName());
+        String login = event.getAuthentication().getName();
+        if (login != null) {
+            failures.reset(key(login, remoteAddress(event.getAuthentication())));
+        }
     }
 
-    private static String key(String login) {
-        return login.strip().toLowerCase(Locale.ROOT);
+    /**
+     * Logins are not logged verbatim: users sometimes type the password into the login field.
+     */
+    static String mask(String login) {
+        String stripped = login.strip();
+        return stripped.substring(0, Math.min(2, stripped.length())) + "*** (" + stripped.length() + " chars)";
+    }
+
+    private static String remoteAddress(Authentication authentication) {
+        return authentication.getDetails() instanceof WebAuthenticationDetails details && details.getRemoteAddress() != null
+                ? details.getRemoteAddress()
+                : UNKNOWN_ADDRESS;
+    }
+
+    private static String key(String login, String ip) {
+        return loginPrefix(login) + ip;
+    }
+
+    private static String loginPrefix(String login) {
+        return login.strip().toLowerCase(Locale.ROOT) + KEY_SEPARATOR;
     }
 }

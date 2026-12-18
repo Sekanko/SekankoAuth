@@ -20,9 +20,10 @@ import java.util.UUID;
 /**
  * Granting and revoking roles from the user page of the admin panel. Roles are the rows of the roles table.
  * <p>
- * Two roles are protected: the base role cannot be taken away (an account without it could not use anything), and an
- * administrator cannot revoke the admin role from themselves, so the panel cannot leave the system without
- * administrators by accident (another administrator, or {@code sekanko.bootstrap.admin-login}, can).
+ * Two roles are protected: the base role cannot be taken away (an account without it could not use anything), and the
+ * admin role cannot be revoked in the panel at all, neither from oneself nor from another administrator: a hijacked
+ * administrator account could otherwise remove the others. The admin role is granted here (or by
+ * {@code sekanko.bootstrap.admin-login}) and removed only directly in the database.
  * <p>
  * A granted role is in the claims of access tokens from the next token refresh and in the session after the next login;
  * a revoked role ends the sessions of the account ({@link RoleRevokedEvent}) and disappears from tokens at their refresh.
@@ -39,7 +40,9 @@ public class AdminRoleService {
         /** the base role cannot be revoked */
         BASE_ROLE,
         /** an administrator cannot revoke the admin role from themselves */
-        OWN_ADMIN_ROLE
+        OWN_ADMIN_ROLE,
+        /** the admin role of another administrator cannot be revoked in the panel */
+        OTHER_ADMIN_ROLE
     }
 
     /**
@@ -89,8 +92,8 @@ public class AdminRoleService {
         if (roleName.equals(baseRole)) {
             return RoleResult.BASE_ROLE;
         }
-        if (roleName.equals(adminRole) && user.getLogin().equalsIgnoreCase(adminLogin)) {
-            return RoleResult.OWN_ADMIN_ROLE;
+        if (roleName.equals(adminRole) && hasRole(user, roleName)) {
+            return user.getLogin().equalsIgnoreCase(adminLogin) ? RoleResult.OWN_ADMIN_ROLE : RoleResult.OTHER_ADMIN_ROLE;
         }
         if (!user.getRoles().removeIf(role -> role.getName().equals(roleName))) {
             return RoleResult.UNCHANGED;
@@ -117,8 +120,7 @@ public class AdminRoleService {
     }
 
     private boolean isRevocable(SekankoUser user, String roleName, String adminLogin) {
-        return hasRole(user, roleName) && !roleName.equals(baseRole)
-                && !(roleName.equals(adminRole) && user.getLogin().equalsIgnoreCase(adminLogin));
+        return hasRole(user, roleName) && !roleName.equals(baseRole) && !roleName.equals(adminRole);
     }
 
     private static boolean hasRole(SekankoUser user, String roleName) {

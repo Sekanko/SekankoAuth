@@ -53,20 +53,15 @@ public interface SekankoUserRepository extends JpaRepository<SekankoUser, UUID> 
     boolean existsByLogin(@Param("login") String login);
 
     /**
-     * Login (case-insensitive), username or verified e-mail already taken.
+     * Login (case-insensitive) or username already taken.
      */
     @Query("""
             SELECT CASE WHEN COUNT(u) > 0 THEN true ELSE false END
             FROM SekankoUser u
             WHERE lower(u.login) = lower(:login)
                OR u.username = :username
-               OR (u.email = :email AND u.emailVerified = true)
             """)
-    boolean existsByLoginOrUsernameOrEmail(
-       @Param("login") String login,
-       @Param("username") String username,
-       @Param("email") String email
-    );
+    boolean existsByLoginOrUsername(@Param("login") String login, @Param("username") String username);
 
     @EntityGraph(attributePaths = "roles")
     Optional<SekankoUser> findByDiscordId(String discordId);

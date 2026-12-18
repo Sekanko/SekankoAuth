@@ -81,6 +81,9 @@ class PasskeyAuthenticationFilterPostProcessorTest {
     private MockHttpServletRequest passkeyRequest() {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/login/webauthn");
         request.setSession(session);
+        // newer spring-test no longer reports a requested session id as valid by default, which the session fixation
+        // protection (a new session id after the step-up) needs
+        request.setRequestedSessionIdValid(true);
         request.setContentType(MediaType.APPLICATION_JSON_VALUE);
         request.setContent(ASSERTION.getBytes());
         PublicKeyCredentialRequestOptions options = PublicKeyCredentialRequestOptions.builder()

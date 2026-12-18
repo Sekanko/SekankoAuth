@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import sekankodev.pl.sekankoauth.admin.dto.AdminClientForm;
 import sekankodev.pl.sekankoauth.admin.dto.AdminClientRow;
 import sekankodev.pl.sekankoauth.authserver.config.TokenProperties;
+import sekankodev.pl.sekankoauth.clientnotification.NotificationAddressPolicy;
 import sekankodev.pl.sekankoauth.authserver.client.OAuthClientChangedEvent;
 import sekankodev.pl.sekankoauth.authserver.client.RegisteredClientQueries;
 import sekankodev.pl.sekankoauth.authserver.client.SekankoClientSettings;
@@ -86,6 +87,7 @@ public class AdminClientService {
     private final PasswordEncoder passwordEncoder;
     private final TokenProperties tokenProperties;
     private final ApplicationEventPublisher eventPublisher;
+    private final NotificationAddressPolicy notificationAddressPolicy;
 
     public List<AdminClientRow> list() {
         return clientQueries.findAll().stream().map(AdminClientService::toRow).toList();
@@ -216,6 +218,9 @@ public class AdminClientService {
         String notificationUri = StringUtils.strip(form.getAccountDeletionNotificationUri());
         if (StringUtils.isNotEmpty(notificationUri) && !isAllowedUri(notificationUri)) {
             problems.add(new FieldProblem("accountDeletionNotificationUri", "admin.clients.error.notificationUri"));
+        } else if (StringUtils.isNotEmpty(notificationUri)
+                && !notificationAddressPolicy.isAllowed(URI.create(notificationUri).getHost())) {
+            problems.add(new FieldProblem("accountDeletionNotificationUri", "admin.clients.error.notificationUriAddress"));
         }
         String role = StringUtils.strip(form.getRequiredRole());
         if (StringUtils.isNotEmpty(role) && roleRepo.findByName(role).isEmpty()) {

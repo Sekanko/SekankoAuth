@@ -31,7 +31,8 @@ import java.util.UUID;
  * Deleting an account (a breach of the terms, or a deletion request sent by e-mail) needs the login typed again as
  * confirmation; the reason is optional. It is the same deletion as from the account page
  * ({@link AccountDeletionService#delete}), recorded with the administrator. An administrator cannot delete their own
- * account here.
+ * account here, and neither can the account of another administrator (a hijacked administrator account could
+ * otherwise remove the others).
  */
 @Slf4j
 @Service
@@ -49,6 +50,8 @@ public class AdminUserService {
         DELETED, NOT_FOUND,
         /** the administrator tried to delete their own account */
         OWN_ACCOUNT,
+        /** the account is another administrator's; administrators are not deleted in the panel */
+        ADMIN_ACCOUNT,
         /** the typed login does not match */
         WRONG_CONFIRMATION,
         /** the reason is longer than {@link #MAX_REASON_LENGTH} */
@@ -134,6 +137,9 @@ public class AdminUserService {
         }
         if (user.getLogin().equalsIgnoreCase(adminLogin)) {
             return DeleteResult.OWN_ACCOUNT;
+        }
+        if (isAdmin(user)) {
+            return DeleteResult.ADMIN_ACCOUNT;
         }
         if (!user.getLogin().equals(StringUtils.strip(confirmation))) {
             return DeleteResult.WRONG_CONFIRMATION;

@@ -39,7 +39,14 @@ keytool -genkeypair -alias sekanko-jwt-2026 -keyalg RSA -keysize 2048 -validity 
 ```
 
 Hasła podaj interaktywnie (hasło magazynu i klucza muszą odpowiadać `SEKANKO_JWT_KEYSTORE_PASSWORD` i
-`SEKANKO_JWT_KEYS_0_PASSWORD`). Rotacja kluczy: sekcja [Klucze podpisujące i ich rotacja](#klucze-podpisujące-i-ich-rotacja).
+`SEKANKO_JWT_KEYS_0_PASSWORD`). Kontener działa jako użytkownik o UID 10001 i czyta plik tylko do odczytu, więc ustaw
+właściciela i prawa (klucz prywatny nie może być czytelny dla innych użytkowników serwera):
+
+```sh
+sudo chown 10001:10001 secrets/sekanko-keys.p12
+sudo chmod 400 secrets/sekanko-keys.p12
+```
+ Rotacja kluczy: sekcja [Klucze podpisujące i ich rotacja](#klucze-podpisujące-i-ich-rotacja).
 
 ## Klucze podpisujące i ich rotacja
 
@@ -100,7 +107,9 @@ docker compose -f compose.prod.yaml up -d --build
 - Usunięcie konta na prośbę wysłaną e-mailem (albo za naruszenie Regulaminu, § 5 ust. 3): `/admin/users` -> konto ->
   „Usuń konto” (wpisz login, opcjonalnie przyczynę). Działa jak usunięcie przez użytkownika: sesje, zgody, passkeys,
   powiadomienie aplikacji i e-mail do użytkownika; w dzienniku zdarzeń administrator jest wykonawcą. Własnego konta
-  administrator usuwa na `/account`.
+  administrator usuwa na `/account`. Konta innego administratora nie da się usunąć w panelu, a roli administratora
+  nie odbierzesz tam nikomu (także sobie): rola schodzi tylko przez bazę (np. `delete from user_roles ... (tabela `user_roles`)`), co chroni
+  przed przejęciem jednego konta administratora i usunięciem pozostałych.
 - Ograniczenie: **tylko jedna instancja**. Sesje, ich lista urządzeń i liczniki limitów żądań są w pamięci procesu;
   skalowanie poziome wymagałoby Spring Session (JDBC/Redis) i współdzielonych liczników.
 
@@ -138,6 +147,11 @@ mieści się w domyślnym `TRUSTED_PROXIES` (`172.16.0.0/12`) - zmiennej nie trz
   scope'y `openid profile`. Pokazany raz `client_id` i sekret wpisz do ustawień `AUTH_SEKANKO_*` Hoi4dle (jego `.env` na
   serwerze). W polu „adres powiadomień o usunięciu konta” formularza klienta podaj endpoint Hoi4dle - po usunięciu konta
   SekankoAuth wysyła tam metodą POST podpisany Security Event Token (JWT), a Hoi4dle powinien usunąć dane tego konta.
+  Adres musi być publicznym `https://` (np. `https://hoidle.sekankodev.pl/api/auth/account-deleted`, przez Caddy), a jego
+  host musi się rozwiązywać wyłącznie na publiczne adresy IP: adresy prywatne (10/8, 172.16/12, 192.168/16, fc00::/7),
+  loopback, link-local i CGNAT (100.64/10) są odrzucane przy zapisie i przed każdą wysyłką (ochrona przed SSRF). Wewnętrzna
+  nazwa z sieci Dockera nie zadziała; tylko w razie potrzeby można ustawić `SEKANKO_CLIENT_NOTIFICATION_ALLOW_PRIVATE_ADDRESSES=true`
+  (nie rób tego, dopóki administrator panelu jest jedyną ochroną przed złym adresem).
 - Pierwszy administrator: kroki z sekcji [Uruchomienie](#uruchomienie). Panel `/admin/**` wymaga dodatkowo passkey jako drugiego składnika -
   po nadaniu roli zarejestruj passkey na stronie `/account`, inaczej nie wejdziesz do panelu.
 
@@ -175,6 +189,10 @@ odtworzyć, to nie kopia.
 **Kopia poza serwerem to zadanie właściciela** - zrzuty na tym samym VPS nie chronią przed jego utratą. Skopiuj `./backups`
 np. do OVH Backup Storage lub do object storage w UE (`rclone`, cron). Polityka prywatności mówi o 14 dniach, więc kopie
 zdalne muszą mieć ten sam okres przechowywania (reguła cyklu życia lub `rclone delete --min-age 14d`).
+Zrzut zawiera dane osobowe (e-maile, skróty haseł, dziennik zdarzeń), więc **zaszyfruj go przed wysłaniem poza serwer**,
+np. `age -r <klucz-publiczny> -o plik.sql.gz.age plik.sql.gz` (albo `gpg --encrypt --recipient ...`). Klucz prywatny
+trzymaj osobno od kopii (menedżer haseł, nie VPS); bez niego kopii nie odtworzysz, więc sprawdź odszyfrowanie przy
+teście odtworzenia.
 
 ## Monitoring
 

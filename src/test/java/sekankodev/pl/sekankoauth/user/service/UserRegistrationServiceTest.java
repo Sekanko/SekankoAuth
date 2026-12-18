@@ -20,6 +20,7 @@ import sekankodev.pl.sekankoauth.role.Role;
 import sekankodev.pl.sekankoauth.role.RoleNotFoundException;
 import sekankodev.pl.sekankoauth.role.RoleService;
 import sekankodev.pl.sekankoauth.user.dto.RegisterRequest;
+import sekankodev.pl.sekankoauth.user.event.RegistrationOnTakenEmailEvent;
 import sekankodev.pl.sekankoauth.user.event.UserRegisteredEvent;
 import sekankodev.pl.sekankoauth.user.exception.UserAlreadyExistsException;
 import sekankodev.pl.sekankoauth.user.model.SekankoUser;
@@ -96,7 +97,7 @@ class UserRegistrationServiceTest {
 
             service.register(new RegisterRequest("johnny", "secret123", "Johnny B", " John@Example.COM ", true));
 
-            verify(userRepo).existsByLoginOrUsernameOrEmail("johnny", "Johnny B", "john@example.com");
+            verify(userRepo).existsByLoginOrUsername("johnny", "Johnny B");
             verify(userRepo).saveAndFlush(savedUser.capture());
             SekankoUser user = savedUser.getValue();
             assertThat(user.getLogin()).isEqualTo("johnny");
@@ -147,7 +148,7 @@ class UserRegistrationServiceTest {
 
             service.register(new RegisterRequest("johnny", "secret123", null, email, true));
 
-            verify(userRepo).existsByLoginOrUsernameOrEmail("johnny", "johnny", null);
+            verify(userRepo).existsByLoginOrUsername("johnny", "johnny");
             verify(userRepo).saveAndFlush(savedUser.capture());
             assertThat(savedUser.getValue().getEmail()).isNull();
             verifyNoInteractions(eventPublisher);
@@ -171,7 +172,7 @@ class UserRegistrationServiceTest {
 
             service.register(new RegisterRequest("johnny", "secret123", "  Johnny B  ", null, true));
 
-            verify(userRepo).existsByLoginOrUsernameOrEmail("johnny", "Johnny B", null);
+            verify(userRepo).existsByLoginOrUsername("johnny", "Johnny B");
             verify(userRepo).saveAndFlush(savedUser.capture());
             assertThat(savedUser.getValue().getUsername()).isEqualTo("Johnny B");
         }
@@ -188,8 +189,8 @@ class UserRegistrationServiceTest {
         }
 
         @Test
-        void rejectsTakenLoginUsernameOrEmail() {
-            when(userRepo.existsByLoginOrUsernameOrEmail("johnny", "johnny", "john@example.com")).thenReturn(true);
+        void rejectsTakenLoginOrUsername() {
+            when(userRepo.existsByLoginOrUsername("johnny", "johnny")).thenReturn(true);
 
             assertThatThrownBy(() -> service.register(new RegisterRequest("johnny", "secret123", null, "john@example.com", true)))
                     .isInstanceOf(UserAlreadyExistsException.class)
@@ -198,6 +199,32 @@ class UserRegistrationServiceTest {
 
             verify(userRepo, never()).saveAndFlush(any());
             verifyNoInteractions(passwordEncoder, roleService, eventPublisher);
+        }
+
+        @Test
+        void takenVerifiedEmailLooksLikeSuccessButCreatesNothingAndWarnsTheOwner() {
+            SekankoUser owner = new SekankoUser().setLogin("owner").setUsername("Owner").setEmail("john@example.com");
+            when(userRepo.findByEmailAndEmailVerifiedTrue("john@example.com")).thenReturn(java.util.Optional.of(owner));
+            stubEncoder();
+
+            assertThatNoException().isThrownBy(
+                    () -> service.register(new RegisterRequest("johnny", "secret123", null, "john@example.com", true)));
+
+            verify(userRepo, never()).saveAndFlush(any());
+            verify(passwordEncoder).encode("secret123");
+            verify(eventPublisher).publishEvent(new RegistrationOnTakenEmailEvent("john@example.com", owner.getDisplayName()));
+            verifyNoInteractions(roleService);
+        }
+
+        @Test
+        void takenLoginIsStillRejectedWhenTheEmailIsTakenToo() {
+            when(userRepo.existsByLoginOrUsername("johnny", "johnny")).thenReturn(true);
+
+            assertThatThrownBy(() -> service.register(new RegisterRequest("johnny", "secret123", null, "john@example.com", true)))
+                    .isInstanceOf(UserAlreadyExistsException.class);
+
+            verify(userRepo, never()).findByEmailAndEmailVerifiedTrue(anyString());
+            verifyNoInteractions(eventPublisher);
         }
 
         @Test

@@ -29,6 +29,8 @@ class RegisterRequestValidationTest {
     private static final String PASSWORD_BLANK = "Password cannot be blank";
     private static final String PASSWORD_SIZE = "Password must be at least 8 characters long";
     private static final String PASSWORD_BYTES = "Password is too long (max 72 bytes, fewer if it contains special characters)";
+    private static final String USERNAME_SIZE = "Username must be at most 50 characters";
+    private static final String USERNAME_CHARS = "Username contains invalid characters";
     private static final String EMAIL_FORMAT = "Invalid email format";
 
     private static ValidatorFactory factory;
@@ -109,6 +111,35 @@ class RegisterRequestValidationTest {
     }
 
     @Nested
+    class Username {
+
+        @ParameterizedTest
+        @NullAndEmptySource
+        @ValueSource(strings = {"   ", "x", "Marian Śmigły", "o'neil-2.x_y"})
+        void blankOrOrdinaryNamesAreAccepted(String username) {
+            assertThat(violations(VALID_LOGIN, VALID_PASSWORD, username, null)).isEmpty();
+        }
+
+        @Test
+        void exactlyFiftyCharsIsAccepted() {
+            assertThat(violations(VALID_LOGIN, VALID_PASSWORD, "a".repeat(50), null)).isEmpty();
+        }
+
+        @Test
+        void longerThanFiftyCharsIsRejected() {
+            assertThat(violations(VALID_LOGIN, VALID_PASSWORD, "a".repeat(51), null))
+                    .containsExactly("username: " + USERNAME_SIZE);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"<script>", "a\nb", "a\u0000b", "name@host", "x/y"})
+        void markupAndControlCharactersAreRejected(String username) {
+            assertThat(violations(VALID_LOGIN, VALID_PASSWORD, username, null))
+                    .containsExactly("username: " + USERNAME_CHARS);
+        }
+    }
+
+    @Nested
     class Password {
 
         @Test
@@ -181,17 +212,6 @@ class RegisterRequestValidationTest {
         @ValueSource(strings = {"not-an-email", "john@", "@example.com", "john@@example.com", "john doe@example.com", "john@exa mple.com"})
         void rejectsInvalidAddresses(String email) {
             assertThat(violations(VALID_LOGIN, VALID_PASSWORD, null, email)).containsExactly("email: " + EMAIL_FORMAT);
-        }
-    }
-
-    @Nested
-    class Username {
-
-        @ParameterizedTest
-        @NullAndEmptySource
-        @ValueSource(strings = {"   ", "x", "Johnny B"})
-        void isOptionalAndUnconstrained(String username) {
-            assertThat(violations(VALID_LOGIN, VALID_PASSWORD, username, null)).isEmpty();
         }
     }
 }

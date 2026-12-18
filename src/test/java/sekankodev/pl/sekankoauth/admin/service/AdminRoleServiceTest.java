@@ -123,11 +123,23 @@ class AdminRoleServiceTest {
         }
 
         @Test
-        void revokesAdminRoleFromAnotherAccount() {
-            when(userRepo.findById(USER_ID)).thenReturn(Optional.of(user(USER_ROLE, ADMIN_ROLE)));
+        void refusesToRevokeAdminRoleFromAnotherAdministrator() {
+            SekankoUser user = user(USER_ROLE, ADMIN_ROLE);
+            when(userRepo.findById(USER_ID)).thenReturn(Optional.of(user));
             when(roleRepo.findByName("ROLE_ADMIN")).thenReturn(Optional.of(ADMIN_ROLE));
 
-            assertThat(service.revoke(USER_ID, "ROLE_ADMIN", "root")).isEqualTo(RoleResult.CHANGED);
+            assertThat(service.revoke(USER_ID, "ROLE_ADMIN", "root")).isEqualTo(RoleResult.OTHER_ADMIN_ROLE);
+
+            assertThat(user.getRoles()).contains(ADMIN_ROLE);
+            verifyNoInteractions(eventPublisher);
+        }
+
+        @Test
+        void revokingAdminRoleFromAnAccountWithoutItIsUnchanged() {
+            when(userRepo.findById(USER_ID)).thenReturn(Optional.of(user(USER_ROLE)));
+            when(roleRepo.findByName("ROLE_ADMIN")).thenReturn(Optional.of(ADMIN_ROLE));
+
+            assertThat(service.revoke(USER_ID, "ROLE_ADMIN", "root")).isEqualTo(RoleResult.UNCHANGED);
         }
 
         @Test
@@ -185,6 +197,14 @@ class AdminRoleServiceTest {
                     new RoleOption("ROLE_ADMIN", false, false),
                     new RoleOption("ROLE_EDITOR", true, true),
                     new RoleOption("ROLE_USER", true, false));
+        }
+
+        @Test
+        void doesNotOfferRevokingTheAdminRoleOfAnyone() {
+            when(userRepo.findById(USER_ID)).thenReturn(Optional.of(user(USER_ROLE, ADMIN_ROLE)));
+            when(roleRepo.findAll()).thenReturn(List.of(ADMIN_ROLE));
+
+            assertThat(service.options(USER_ID, "root")).containsExactly(new RoleOption("ROLE_ADMIN", true, false));
         }
 
         @Test
