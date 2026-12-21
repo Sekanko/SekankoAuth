@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|SekankoAuth - #{admin.clients.form.title}|">SekankoAuth - Aplikacja OAuth</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <div class="auth-card wide-card">
+        <div class="header">
+            <h1 th:text="${creating} ? #{admin.clients.new} : #{admin.clients.editTitle(${clientId})}">Aplikacja OAuth</h1>
+            <p class="subtitle"><a th:href="@{/admin/clients}" class="link" th:text="#{admin.clients.backToList}">Wróć do listy</a></p>
+        </div>
+
+        <form th:action="${creating} ? @{/admin/clients} : @{/admin/clients/{id}(id=${clientId})}" th:object="${clientForm}" method="post">
+            <div class="form-group" th:if="${creating}">
+                <label for="client-id" th:text="#{admin.clients.clientId}">Identyfikator klienta</label>
+                <input id="client-id" type="text" th:field="*{clientId}" th:errorclass="input-error" required maxlength="50" autocomplete="off">
+                <p class="form-footer-info" th:text="#{admin.clients.clientId.hint}">Małe litery, cyfry i myślniki (3-50).</p>
+                <p class="field-error" th:if="${#fields.hasErrors('clientId')}" th:errors="*{clientId}">Błąd</p>
+            </div>
+
+            <div class="form-group">
+                <label for="client-name" th:text="#{admin.clients.clientName}">Nazwa (widoczna na stronie zgody)</label>
+                <input id="client-name" type="text" th:field="*{clientName}" th:errorclass="input-error" required maxlength="100" autocomplete="off">
+                <p class="field-error" th:if="${#fields.hasErrors('clientName')}" th:errors="*{clientName}">Błąd</p>
+            </div>
+
+            <div class="form-group" th:if="${creating}">
+                <label class="checkbox-group">
+                    <input type="checkbox" th:field="*{confidential}">
+                    <span class="checkbox-text" th:text="#{admin.clients.confidential.label}">Klient poufny (ma sekret)</span>
+                </label>
+                <p class="form-footer-info" th:text="#{admin.clients.confidential.hint}">Aplikacje w przeglądarce lub mobilne są publiczne.</p>
+            </div>
+
+            <div class="form-group">
+                <label for="client-redirect-uris" th:text="#{admin.clients.redirectUris}">Adresy przekierowań (po jednym w wierszu)</label>
+                <textarea id="client-redirect-uris" th:field="*{redirectUris}" th:errorclass="input-error" rows="3" required></textarea>
+                <p class="form-footer-info" th:text="#{admin.clients.uri.hint}">https albo http://localhost.</p>
+                <p class="field-error" th:if="${#fields.hasErrors('redirectUris')}" th:errors="*{redirectUris}">Błąd</p>
+            </div>
+
+            <div class="form-group">
+                <label for="client-post-logout" th:text="#{admin.clients.postLogoutRedirectUris}">Adresy po wylogowaniu (po jednym w wierszu)</label>
+                <textarea id="client-post-logout" th:field="*{postLogoutRedirectUris}" th:errorclass="input-error" rows="2"></textarea>
+                <p class="field-error" th:if="${#fields.hasErrors('postLogoutRedirectUris')}" th:errors="*{postLogoutRedirectUris}">Błąd</p>
+            </div>
+
+            <div class="form-group">
+                <label for="client-deletion-notification" th:text="#{admin.clients.notificationUri}">Adres powiadomień o usunięciu konta</label>
+                <input id="client-deletion-notification" type="url" th:field="*{accountDeletionNotificationUri}" th:errorclass="input-error" maxlength="2000" autocomplete="off">
+                <p class="form-footer-info" th:text="#{admin.clients.notificationUri.hint}">Opcjonalny.</p>
+                <p class="field-error" th:if="${#fields.hasErrors('accountDeletionNotificationUri')}" th:errors="*{accountDeletionNotificationUri}">Błąd</p>
+            </div>
+
+            <div class="form-group">
+                <span class="section-title" th:text="#{admin.clients.scopesLabel}">Zakresy</span>
+                <label class="checkbox-group"><input type="checkbox" checked disabled><span class="checkbox-text">openid</span></label>
+                <label class="checkbox-group"><input type="checkbox" th:field="*{profileScope}"><span class="checkbox-text">profile</span></label>
+                <label class="checkbox-group"><input type="checkbox" th:field="*{emailScope}"><span class="checkbox-text">email</span></label>
+            </div>
+
+            <div class="form-group">
+                <label for="client-custom-scopes" th:text="#{admin.clients.customScopes}">Własne zakresy</label>
+                <textarea id="client-custom-scopes" th:field="*{customScopes}" th:errorclass="input-error" rows="2"></textarea>
+                <p class="form-footer-info" th:text="#{admin.clients.customScopes.hint}">Format zasób.uprawnienie, np. hub.read.</p>
+                <p class="field-error" th:if="${#fields.hasErrors('customScopes')}" th:errors="*{customScopes}">Błąd</p>
+            </div>
+
+            <div class="form-group">
+                <label class="checkbox-group">
+                    <input type="checkbox" th:field="*{requireConsent}">
+                    <span class="checkbox-text" th:text="#{admin.clients.requireConsent}">Wymagaj zgody użytkownika</span>
+                </label>
+            </div>
+
+            <div class="form-group">
+                <label for="client-role" th:text="#{admin.clients.requiredRoleLabel}">Wymagana rola</label>
+                <select id="client-role" th:field="*{requiredRole}" th:errorclass="input-error">
+                    <option value="" th:text="#{admin.clients.anyUser}">każdy użytkownik</option>
+                    <option th:each="roleName : ${roleNames}" th:value="${roleName}" th:text="${roleName}">ROLE_ADMIN</option>
+                </select>
+                <p class="field-error" th:if="${#fields.hasErrors('requiredRole')}" th:errors="*{requiredRole}">Błąd</p>
+            </div>
+
+            <div class="form-group">
+                <label class="checkbox-group">
+                    <input type="checkbox" th:field="*{disabled}">
+                    <span class="checkbox-text" th:text="#{admin.clients.disabledLabel}">Wyłączona</span>
+                </label>
+            </div>
+
+            <button type="submit" class="btn btn-primary" th:text="#{admin.clients.save}">Zapisz</button>
+        </form>
+    </div>
+</body>
+</html>

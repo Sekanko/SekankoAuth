@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SekankoAuth - Rejestracja</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <div class="auth-card">
+        <div class="header">
+            <h1>Dołącz do SekankoAuth</h1>
+            <p class="subtitle">Stwórz konto</p>
+        </div>
+
+        <form id="register-form" th:action="@{/register}" th:object="${registerForm}" method="post">
+            <div class="error-msg" role="alert" th:if="${#fields.hasGlobalErrors()}">
+                <p th:each="err : ${#fields.globalErrors()}" th:text="${err}">Login jest już zajęty.</p>
+            </div>
+
+            <div class="form-group">
+                <label for="register-login">Login (używany do logowania)<span class="required-star">*</span></label>
+                <input id="register-login" type="text" th:field="*{login}" th:errorclass="input-error" placeholder="Np. marian2000" required minlength="5" maxlength="20" autocomplete="username">
+                <p class="field-error" th:if="${#fields.hasErrors('login')}" th:errors="*{login}">Błąd loginu</p>
+            </div>
+
+            <div class="form-group">
+                <label for="register-password">Hasło<span class="required-star">*</span></label>
+                <input id="register-password" type="password" name="password" th:errorclass="input-error" placeholder="Min. 8 znaków" required minlength="8" autocomplete="new-password">
+                <p class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}">Błąd hasła</p>
+            </div>
+
+            <div class="form-group">
+                <label for="register-username">Nazwa użytkownika<span class="optional-label">(opcjonalne)</span></label>
+                <input id="register-username" type="text" th:field="*{username}" th:errorclass="input-error" placeholder="Np. Marian Śmigły" maxlength="50">
+                <p class="field-error" th:if="${#fields.hasErrors('username')}" th:errors="*{username}">Błąd nazwy użytkownika</p>
+            </div>
+
+            <div class="form-group">
+                <label for="register-email">E-mail<span class="optional-label">(opcjonalne)</span></label>
+                <input id="register-email" type="email" th:field="*{email}" th:errorclass="input-error" placeholder="marian@poczta.pl" autocomplete="email">
+                <p class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}">Błąd e-maila</p>
+            </div>
+
+            <div class="form-group">
+                <label class="checkbox-group">
+                    <input id="register-terms" type="checkbox" name="terms" value="true" th:checked="*{terms} == true" required>
+                    <span class="checkbox-text">
+                        Akceptuję <a href="/regulamin" th:href="@{/regulamin}" target="_blank">Regulamin</a> SekankoAuth
+                        i zapoznałem się z <a href="/polityka-prywatnosci" th:href="@{/polityka-prywatnosci}" target="_blank">Polityką prywatności</a>.<span class="required-star">*</span>
+                    </span>
+                </label>
+                <p class="field-error" th:if="${#fields.hasErrors('terms')}" th:errors="*{terms}">Zaakceptuj regulamin.</p>
+            </div>
+
+            <p class="form-footer-info"><span class="required-star">*</span> Pola obowiązkowe</p>
+            <button id="register-submit" type="submit" class="btn btn-primary" disabled>Zarejestruj się</button>
+        </form>
+
+        <p class="footer-text">
+            Masz już konto? <a th:href="@{/login}" class="link">Zaloguj się</a>
+        </p>
+    </div>
+    <script th:src="@{/js/auth.js}"></script>
+</body>
+</html>

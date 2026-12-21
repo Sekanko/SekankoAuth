@@ -1,0 +1,27 @@
+# Caddy installed on the VPS host (apt install caddy); copy to /etc/caddy/Caddyfile, then: sudo systemctl reload caddy
+# Caddy obtains and renews Let's Encrypt certificates automatically (ports 80 and 443 must be open) and sets
+# X-Forwarded-For/-Proto/-Host itself. HSTS, CSP and the other security headers are sent by the application: do not
+# add them here.
+
+(common) {
+	encode zstd gzip
+	request_body {
+		max_size 2MB
+	}
+}
+
+www.sekankodev.pl {
+	redir https://sekankodev.pl{uri} permanent
+}
+
+# SekankoAuth (docker compose publishes it on 127.0.0.1:8080)
+sekankodev.pl {
+	import common
+	reverse_proxy 127.0.0.1:8080
+}
+
+# Hoi4dle: a separate project on the same VPS, listening on 127.0.0.1:3000
+hoidle.sekankodev.pl {
+	import common
+	reverse_proxy 127.0.0.1:3000
+}

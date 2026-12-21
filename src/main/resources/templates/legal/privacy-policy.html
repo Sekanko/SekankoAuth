@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SekankoAuth - Polityka prywatności</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <div class="auth-card wide-card legal-content">
+        <div class="header">
+            <h1>Polityka prywatności i plików cookies</h1>
+            <p class="subtitle" th:text="|Data ostatniej aktualizacji: ${termsVersion}|">Data ostatniej aktualizacji: 2026-12-16</p>
+        </div>
+
+        <h2>1. Administrator danych osobowych</h2>
+        <p>Administratorem danych osobowych przetwarzanych w serwisie sekankodev.pl (dalej: „Serwis”) oraz
+            w Aplikacjach Powiązanych w subdomenach sekankodev.pl jest osoba fizyczna Oskar Tarka.
+            W sprawach dotyczących danych osobowych można się kontaktować pod adresem
+            <a class="link" th:href="|mailto:${contactEmail}|" th:text="${contactEmail}">kontakt</a>.</p>
+
+        <h2>2. Jakie dane przetwarzamy</h2>
+        <ul>
+            <li><strong>Dane Konta:</strong> login, nazwa użytkownika, adres e-mail i informacja o jego potwierdzeniu
+                (oraz nowy adres w trakcie jego zmiany), identyfikator Konta, data założenia Konta, data i wersja
+                zaakceptowanego Regulaminu, role (uprawnienia) Konta, a w razie zablokowania Konta – data i przyczyna blokady
+                podana przez administratora. Hasło przechowujemy wyłącznie w postaci
+                jednokierunkowego skrótu (bcrypt) – nie znamy Twojego hasła.</li>
+            <li><strong>Dane z Discorda</strong> (jeśli logujesz się przez Discord lub połączysz z nim Konto):
+                identyfikator konta Discord, nazwa użytkownika i nazwa wyświetlana, identyfikator awatara oraz adres
+                e-mail wraz z informacją, czy Discord go potwierdził. Nie otrzymujemy hasła do Discorda.</li>
+            <li><strong>Klucze dostępu (passkeys) – wyłącznie Konta administratorów:</strong> klucz publiczny passkey
+                i jego identyfikator, nazwa, data utworzenia i ostatniego użycia oraz dane techniczne uwierzytelniacza
+                (licznik użyć, sposób połączenia). Passkey jest drugim składnikiem logowania do panelu
+                administratora; klucz prywatny pozostaje na urządzeniu administratora.</li>
+            <li><strong>Dane autoryzacyjne:</strong> informacje o tym, którym Aplikacjom Powiązanym i w jakim zakresie
+                udzieliłeś dostępu (zgody), oraz wydane im tokeny i kody autoryzacji.</li>
+            <li><strong>Linki z wiadomości e-mail:</strong> jednorazowe tokeny do potwierdzenia adresu e-mail
+                i resetu hasła.</li>
+            <li><strong>Dziennik zdarzeń bezpieczeństwa:</strong> zapis działań na Koncie: udanych i nieudanych
+                logowań (wraz z wpisanym loginem), zmiany hasła i adresu e-mail, połączenia i odłączenia Discorda,
+                akceptacji Regulaminu, pobrania danych, unieważnienia dostępu aplikacji i sesji, blokady, odblokowania
+                i usunięcia Konta (także przez administratora), zmian uprawnień, wymuszonego przez administratora resetu
+                hasła, dodania i usunięcia passkey, zmian ustawień aplikacji przez administratora oraz wysłania przez administratora komunikatu serwisowego. Każdy wpis zawiera typ
+                i datę zdarzenia, powiązane Konto, adres IP, dane przeglądarki (nagłówek User-Agent) i krótki opis
+                (adresy e-mail w opisach są częściowo zamaskowane). Przy działaniach wykonanych przez administratora
+                (np. blokada, usunięcie Konta, zmiana uprawnień, unieważnienie dostępu, wymuszenie resetu hasła, wysłanie
+                komunikatu serwisowego) wpis zawiera także login administratora, który je wykonał. Jeśli ktoś wpisze na stronie logowania nieistniejący login, zapisujemy
+                tylko jego pierwszy znak, bo w to pole zdarza się wpisać hasło.</li>
+            <li><strong>Dane sesji:</strong> identyfikator sesji (plik cookie) oraz, w pamięci serwera przez czas
+                trwania sesji, dane urządzenia, z którego się zalogowano (adres IP i typ przeglądarki).</li>
+            <li><strong>Dane techniczne:</strong> adres IP w pamięci serwera (do ograniczania liczby prób logowania,
+                rejestracji i resetu hasła) oraz zapisy w logach serwera (np. login, data i godzina zdarzenia,
+                adres IP, typ przeglądarki).</li>
+        </ul>
+        <p>Podanie danych jest dobrowolne, ale niezbędne do założenia Konta i korzystania z Serwisu.
+            Nie podejmujemy wobec Ciebie zautomatyzowanych decyzji wywołujących skutki prawne ani nie profilujemy Cię.</p>
+
+        <h2>3. Cele i podstawy prawne przetwarzania</h2>
+        <ol>
+            <li>Założenie i prowadzenie Konta, logowanie do Aplikacji Powiązanych (w tym zapamiętanie Twoich zgód
+                i wydanie tokenów), utrzymanie sesji oraz wysyłanie wiadomości związanych z Kontem (potwierdzenie
+                adresu e-mail, reset hasła) – wykonanie umowy (art. 6 ust. 1 lit. b RODO).</li>
+            <li>Zapewnienie bezpieczeństwa Serwisu i Twojego Konta, wykrywanie nadużyć i błędów, ochrona przed
+                nieuprawnionym dostępem (np. ograniczanie liczby prób logowania, prowadzenie dziennika zdarzeń
+                bezpieczeństwa, logi serwera) oraz wysyłanie wiadomości o zdarzeniach na Koncie (zmiana hasła
+                lub adresu e-mail, połączenie i odłączenie Discorda, dodanie i usunięcie passkey, blokada, usunięcie
+                Konta, także przez administratora), dzięki którym
+                zauważysz nieuprawnioną zmianę – prawnie uzasadniony interes Administratora (art. 6 ust. 1 lit. f RODO).</li>
+            <li>Wysyłanie komunikatów serwisowych (zapowiedź zakończenia Serwisu, informacja o naruszeniu ochrony
+                danych) na potwierdzony adres e-mail przypisany do Konta – wykonanie umowy (art. 6 ust. 1 lit. b RODO)
+                oraz obowiązek prawny Administratora (art. 6 ust. 1 lit. c RODO, w szczególności art. 34 RODO).
+                Nie wysyłamy wiadomości marketingowych.</li>
+            <li>Kontakt z Tobą i obsługa zgłoszeń, w tym reklamacji – wykonanie umowy
+                (art. 6 ust. 1 lit. b RODO) oraz prawnie uzasadniony interes Administratora
+                (art. 6 ust. 1 lit. f RODO).</li>
+            <li>Wykazanie akceptacji Regulaminu oraz ustalenie, dochodzenie lub obrona roszczeń – prawnie
+                uzasadniony interes Administratora (art. 6 ust. 1 lit. f RODO).</li>
+            <li>Usuwanie Kont, których adres e-mail nie został potwierdzony (punkt 5), oraz realizacja Twoich praw
+                (pobranie danych, usunięcie Konta) – obowiązek prawny Administratora (art. 6 ust. 1 lit. c RODO)
+                i prawnie uzasadniony interes Administratora (art. 6 ust. 1 lit. f RODO).</li>
+        </ol>
+
+        <h2>4. Odbiorcy danych</h2>
+        <ol>
+            <li><strong>Aplikacje Powiązane (*.sekankodev.pl):</strong> gdy logujesz się do aplikacji, otrzymuje ona
+                dane w zakresie, na który się zgodziłeś: identyfikator Konta, login i role, a w zależności od zakresu
+                także nazwę użytkownika, adres awatara oraz adres e-mail z informacją o jego potwierdzeniu. Dane, które
+                aplikacja zapisuje sama, opisuje punkt 7.</li>
+            <li><strong>Dostawcy usług technicznych:</strong> dostawca serwera i domeny (hostingu) –
+                <span th:text="${hostingProvider}">OVH Sp. z o.o. z siedzibą we Wrocławiu (serwer, domena)</span>
+                oraz dostawca poczty e-mail, przez którego wysyłamy wiadomości –
+                <span th:text="${mailProvider}">OVH Sp. z o.o. z siedzibą we Wrocławiu</span>. Przetwarzają
+                dane na nasze zlecenie (jako podmioty przetwarzające).</li>
+            <li><strong>Discord Inc. (USA):</strong> jeśli logujesz się przez Discord, łączysz się bezpośrednio
+                z Discordem, który przetwarza Twoje dane na zasadach własnej polityki prywatności. Awatar wyświetlany
+                w Aplikacjach Powiązanych jest pobierany przez Twoją przeglądarkę z serwerów Discorda.</li>
+        </ol>
+        <p>Dane Serwisu i Aplikacji Powiązanych (w tym Hoi4dle) przechowujemy na serwerach w Unii Europejskiej.
+            Nie przekazujemy danych poza Europejski Obszar Gospodarczy, z wyjątkiem korzystania z Discorda, który
+            przetwarza dane w USA na podstawie decyzji Komisji Europejskiej (EU-US Data Privacy Framework) lub
+            standardowych klauzul umownych.</p>
+
+        <h2>5. Okres przechowywania danych</h2>
+        <ul>
+            <li><strong>Dane Konta:</strong> do usunięcia Konta (przez Ciebie albo przez administratora – na Twoją
+                prośbę lub przy naruszeniu Regulaminu, § 5 ust. 3) lub zakończenia działania Serwisu. Po usunięciu Konta
+                Serwis powiadamia Aplikacje Powiązane, a te usuwają zapisane przez siebie dane o tym Koncie
+                (punkt 7). Do czasu dostarczenia powiadomienia, najdłużej przez
+                <span th:text="${clientNotificationMaxAge}">7 dni</span>, Serwis przechowuje identyfikator usuniętego
+                Konta.</li>
+            <li><strong>Passkeys administratorów:</strong> do usunięcia passkey przez administratora, odebrania roli
+                administratora albo usunięcia Konta.</li>
+            <li><strong>Konta z niepotwierdzonym adresem e-mail:</strong> po założeniu Konta masz
+                <span th:text="${verificationGrace}">7 dni</span> na potwierdzenie adresu. Konto, którego adres
+                nadal nie jest potwierdzony, jest usuwane automatycznie po <span th:text="${unverifiedAccountDays}">37</span>
+                dniach od założenia. Nie dotyczy to Kont połączonych z Discordem, które mogą działać bez adresu e-mail.</li>
+            <li><strong>Tokeny i kody autoryzacji:</strong> usuwane automatycznie po wygaśnięciu (najpóźniej po upływie
+                <span th:text="${refreshTokenTtl}">30 dni</span> bez używania aplikacji), po wylogowaniu z aplikacji, zmianie hasła, blokadzie lub usunięciu
+                Konta. Zgody udzielone aplikacjom – do ich odwołania lub usunięcia Konta.</li>
+            <li><strong>Linki z wiadomości e-mail:</strong> do wykorzystania lub wygaśnięcia (<span th:text="${verificationTokenTtl}">24 godziny</span> dla
+                potwierdzenia adresu, <span th:text="${passwordResetTokenTtl}">1 godzina</span> dla resetu hasła).</li>
+            <li><strong>Dziennik zdarzeń bezpieczeństwa:</strong> <span th:text="${auditRetentionDays}">365</span> dni
+                od zdarzenia, potem wpis jest usuwany automatycznie. Po usunięciu Konta wpisy zostają
+                odłączone od Konta, ale – ze względu na bezpieczeństwo Serwisu – pozostają (z loginem, adresem IP
+                i danymi przeglądarki) do końca tego okresu.</li>
+            <li><strong>Dane sesji:</strong> do wylogowania lub wygaśnięcia sesji; dane urządzenia sesji są wyłącznie
+                w pamięci serwera i znikają po jej zakończeniu lub restarcie serwera.</li>
+            <li><strong>Adresy IP do ograniczania liczby prób:</strong> od kilku minut do godziny, wyłącznie w pamięci
+                serwera.</li>
+            <li><strong>Logi serwera:</strong> nie dłużej niż 90 dni.</li>
+            <li><strong>Kopie zapasowe bazy danych Serwisu:</strong> wykonywane codziennie i przechowywane przez
+                <span th:text="${backupRetention}">14 dni</span>, więc dane usunięte z Serwisu znikają z kopii
+                zapasowych najpóźniej po tym czasie.</li>
+        </ul>
+
+        <h2>6. Pliki cookies</h2>
+        <ol>
+            <li>Serwis używa wyłącznie niezbędnego pliku cookie sesji (SEKANKO_AUTH_SESSION). Utrzymuje on
+                zalogowanie w Serwisie, pozwala dokończyć logowanie do Aplikacji Powiązanych (także przez Discord),
+                chroni formularze przed atakami CSRF i łączy sesję z danymi jej urządzenia (punkt 2). Cookie jest
+                usuwane po zamknięciu przeglądarki lub po wylogowaniu.</li>
+            <li>Serwis nie używa cookies analitycznych ani marketingowych i nie zapisuje danych w pamięci
+                przeglądarki (localStorage / sessionStorage).</li>
+            <li>Aplikacje Powiązane ustawiają własne pliki cookies na swoich subdomenach; opisuje je punkt 7.</li>
+            <li>Stosowanie niezbędnych cookies nie wymaga zgody. Możesz je zablokować w ustawieniach przeglądarki,
+                ale wtedy logowanie nie będzie działać.</li>
+        </ol>
+
+        <h2 id="aplikacje">7. Aplikacje Powiązane</h2>
+        <p>Administratorem danych w Aplikacjach Powiązanych jest ten sam Administrator (punkt 1), a postanowienia
+            tej Polityki stosuje się do nich w całości. Poniżej opisano dane, które dana aplikacja przetwarza
+            dodatkowo, poza danymi otrzymanymi przy logowaniu (punkt 4). Każda Aplikacja Powiązana zawiera odnośnik
+            do swojego punktu.</p>
+
+        <!--/*
+            Template of an application (the id must match the one in terms.html, the application links to
+            /polityka-prywatnosci#<id>).
+
+        <section class="legal-app" id="app-id">
+            <h3>Nazwa aplikacji (adres.sekankodev.pl)</h3>
+            <ul>
+                <li><strong>Dane zapisywane w aplikacji:</strong> ...</li>
+                <li><strong>Cel i podstawa prawna:</strong> ... (art. 6 ust. 1 lit. b RODO)</li>
+                <li><strong>Pliki cookies i pamięć przeglądarki:</strong> ...</li>
+                <li><strong>Okres przechowywania:</strong> ...</li>
+                <li><strong>Zewnętrzne usługi (odbiorcy):</strong> brak / ...</li>
+            </ul>
+        </section>
+        */-->
+
+        <section class="legal-app" id="hoi4dle">
+            <h3>Hoi4dle (<a class="link" href="https://hoidle.sekankodev.pl">hoidle.sekankodev.pl</a>)</h3>
+            <ul>
+                <li><strong>Dane zapisywane w aplikacji:</strong> po zalogowaniu się Kontem – identyfikator Konta,
+                    login, nazwa i adres awatara (z zakresu profile; aplikacja nie otrzymuje adresu e-mail), role,
+                    token odświeżania i token ID wydane przez Serwis (przechowywane wyłącznie na serwerze aplikacji),
+                    sesje logowania (przechowywane na serwerze) oraz historia gier: dla każdej rozegranej gry (tryb
+                    i dzień) wskazane państwa, czyli liczba prób, i to, czy gra została wygrana. Na tej podstawie
+                    aplikacja pokazuje w profilu wygrane, liczbę prób oraz bieżącą i najdłuższą serię.</li>
+                <li><strong>Cel i podstawa prawna:</strong> logowanie do aplikacji i prowadzenie profilu gracza
+                    z wynikami i seriami – wykonanie umowy (art. 6 ust. 1 lit. b RODO).</li>
+                <li><strong>Pliki cookies i pamięć przeglądarki:</strong> po zalogowaniu – niezbędne cookie sesji
+                    (Auth.js) ważne 30 dni; w trakcie logowania – pomocnicze cookies logowania (adres powrotu, ochrona
+                    CSRF, PKCE, state, nonce), usuwane po zakończeniu logowania. Gracz bez Konta nie otrzymuje plików
+                    cookies. W pamięci przeglądarki (localStorage) aplikacja zapisuje stan bieżącej planszy, osobno
+                    dla każdego trybu oraz osobno dla gry bez Konta i z Kontem, a także informację o zapoznaniu się
+                    z niezbędnymi cookies (hoidle:cookie-consent), aby nie pytać o to przy każdej wizycie; dane te
+                    pozostają w przeglądarce.</li>
+                <li><strong>Okres przechowywania:</strong> sesje – 30 dni; profil, dane logowania i historia gier – do
+                    usunięcia Konta w Serwisie (Serwis powiadamia wtedy aplikację, a ta je usuwa).</li>
+                <li><strong>Zewnętrzne usługi (odbiorcy):</strong> brak. Obrazy granic państw są przechowywane na
+                    tym samym serwerze i nie zawierają danych osobowych.</li>
+            </ul>
+        </section>
+
+        <h2>8. Twoje prawa</h2>
+        <p>Przysługuje Ci prawo do:</p>
+        <ul>
+            <li>dostępu do swoich danych i otrzymania ich kopii oraz przenoszenia danych – plik JSON z danymi Konta,
+                zgodami i autoryzacjami aplikacji, passkeys (nazwa, daty utworzenia i ostatniego użycia, identyfikator)
+                oraz dziennikiem zdarzeń pobierzesz na
+                <a class="link" th:href="@{/account}">stronie Konta</a> (przycisk „Pobierz dane”); plik nie zawiera
+                hasła ani tokenów, a także danych innych osób: tożsamości administratora, który wykonał działanie
+                na Koncie, oraz adresu IP i danych przeglądarki z nieudanych prób logowania na Twoje Konto
+                (mogły je wykonać inne osoby),</li>
+            <li>sprostowania danych (adres e-mail i hasło możesz zmienić na stronie Konta),</li>
+            <li>usunięcia danych (Konto możesz usunąć na stronie Konta albo poprosić o to e-mailem – wtedy usuwa je
+                administrator; usunięcie unieważnia sesje, dostęp i zgody aplikacji, a Aplikacje Powiązane usuwają
+                swoje dane o Koncie – pozostałe dane opisuje punkt 5),</li>
+            <li>ograniczenia przetwarzania,</li>
+            <li>wniesienia sprzeciwu wobec przetwarzania opartego na prawnie uzasadnionym interesie Administratora,</li>
+            <li>wniesienia skargi do Prezesa Urzędu Ochrony Danych Osobowych (ul. Stawki 2, 00-193 Warszawa).</li>
+        </ul>
+        <p>Pozostałe prawa możesz zrealizować, pisząc na adres
+            <a class="link" th:href="|mailto:${contactEmail}|" th:text="${contactEmail}">kontakt</a>.
+            Prawa do pobrania danych i usunięcia Konta przysługują Ci także wtedy, gdy nie akceptujesz nowej wersji
+            Regulaminu.</p>
+
+        <h2>9. Bezpieczeństwo danych</h2>
+        <p>Stosujemy szyfrowanie połączeń (HTTPS), przechowujemy hasła wyłącznie jako skróty bcrypt, ograniczamy
+            czas ważności tokenów i liczbę prób logowania, a po zmianie hasła wylogowujemy pozostałe sesje
+            i unieważniamy dostęp aplikacji. O zmianach na Koncie ważnych dla bezpieczeństwa informujemy
+            wiadomością e-mail na potwierdzony adres.</p>
+
+        <h2>10. Zmiany Polityki prywatności</h2>
+        <p>Polityka prywatności ma charakter informacyjny i nie wymaga akceptacji. Po jej zmianie, razem z nową wersją
+            Regulaminu, przy najbliższym logowaniu wyświetlimy nową wersję do zaakceptowania (Regulamin § 10); do czasu
+            akceptacji nie wydajemy aplikacjom tokenów, a Ty możesz pobrać swoje dane albo usunąć Konto.
+            Aktualna wersja jest zawsze dostępna pod adresem sekankodev.pl/polityka-prywatnosci.</p>
+
+        <p class="footer-text">
+            <a th:href="@{/regulamin}" class="link">Regulamin</a> ·
+            <a th:href="@{/login}" class="link">Wróć do logowania</a>
+        </p>
+    </div>
+</body>
+</html>

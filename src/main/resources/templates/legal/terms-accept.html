@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|SekankoAuth - #{terms.accept.title}|">SekankoAuth - Zaakceptuj regulamin</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <div class="auth-card">
+        <div class="header">
+            <h1 th:text="#{terms.accept.title}">Zaakceptuj regulamin</h1>
+        </div>
+
+        <div class="notice-msg" th:text="#{terms.accept.info}">Regulamin lub Polityka prywatności zmieniły się.</div>
+
+        <div role="status" th:if="${accountMessage}"
+             th:class="${accountSuccess} ? 'success-msg' : 'error-msg'"
+             th:text="#{${accountMessage}}">Wpisz dokładnie podane słowo.</div>
+
+        <form th:action="@{/terms/accept}" method="post">
+            <div class="form-group">
+                <label class="checkbox-group">
+                    <input id="terms-accepted" type="checkbox" name="accepted" value="true" required>
+                    <span class="checkbox-text">
+                        Akceptuję <a href="/regulamin" th:href="@{/regulamin}" target="_blank">Regulamin</a>
+                        i zapoznałem się z <a href="/polityka-prywatnosci" th:href="@{/polityka-prywatnosci}" target="_blank">Polityką prywatności</a>.
+                    </span>
+                </label>
+                <p class="field-error" th:if="${acceptanceMissing}" th:text="#{terms.accept.required}">Zaznacz akceptację.</p>
+            </div>
+            <button type="submit" class="btn btn-primary" th:text="#{terms.accept.submit}">Akceptuję i kontynuuję</button>
+        </form>
+
+        <section class="account-section">
+            <h2 class="section-title" th:text="#{terms.accept.alternative}">Nie akceptujesz zmian?</h2>
+            <a th:href="@{/account/export}" class="btn btn-secondary btn-link" th:text="#{terms.accept.export}">Pobierz moje dane (JSON)</a>
+        </section>
+
+        <details class="account-section">
+            <summary th:text="#{account.delete.title}">Usuń konto</summary>
+            <p class="section-info" th:text="#{account.delete.info}">Usunięcie konta jest nieodwracalne.</p>
+            <form th:action="@{/account/delete}" method="post">
+                <input type="hidden" name="fromTerms" value="true">
+                <div class="form-group" th:if="${account.localPassword}">
+                    <label for="delete-password" th:text="#{account.currentPassword}">Obecne hasło</label>
+                    <input id="delete-password" type="password" name="currentPassword" required autocomplete="current-password">
+                </div>
+                <div class="form-group" th:unless="${account.localPassword}">
+                    <label for="delete-confirmation" th:text="#{account.delete.confirmation(${deletionPhrase})}">Wpisz USUŃ, aby potwierdzić</label>
+                    <input id="delete-confirmation" type="text" name="confirmation" required autocomplete="off">
+                </div>
+                <button type="submit" class="btn btn-danger" th:text="#{account.delete.submit}">Usuń konto na zawsze</button>
+            </form>
+        </details>
+
+        <form class="logout-form" th:action="@{/logout}" method="post">
+            <button type="submit" class="btn btn-secondary" th:text="#{account.logout}">Wyloguj się</button>
+        </form>
+    </div>
+</body>
+</html>

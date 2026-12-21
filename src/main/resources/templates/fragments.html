@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+    <!-- Sessions of an account (UserSessionService.UserSession); timeZone comes from the model -->
+    <ul class="session-list" th:fragment="sessionList(sessions)">
+        <li th:each="login : ${sessions}">
+            <span th:text="${login.device} ?: #{sessions.unknownDevice}">Firefox / macOS</span>
+            <span class="admin-tag" th:if="${login.current}" th:text="#{sessions.current}">ta sesja</span>
+            <div class="admin-reason"
+                 th:text="#{sessions.details(${login.ip} ?: '-', ${#temporals.format(login.lastRequest.atZone(timeZone), 'dd.MM.yyyy HH:mm')})}">
+                IP: 127.0.0.1, ostatnia aktywność: 01.01.2026 12:00
+            </div>
+        </li>
+    </ul>
+
+    <!-- Connected applications (ConnectedApps.ConnectedApp); each posts to revokeUrlPrefix/{clientId}/revoke -->
+    <div class="connected-app" th:fragment="appList(apps, revokeUrlPrefix)" th:each="app : ${apps}">
+        <p class="section-title" th:text="${app.name}">Sekanko Hub</p>
+        <ul class="section-info">
+            <li th:each="scope : ${app.scopes}" th:text="${scope.description}">Podstawowe dane profilu</li>
+        </ul>
+        <p class="section-info" th:if="${app.lastAuthorized}" th:text="#{account.apps.lastAuthorized(${app.lastAuthorized})}">Ostatnia autoryzacja: 01.01.2026 12:00</p>
+        <form th:action="@{${revokeUrlPrefix} + '/' + ${app.clientId} + '/revoke'}" method="post">
+            <button type="submit" class="btn btn-secondary" th:text="#{account.apps.revoke}">Odbierz dostęp</button>
+        </form>
+    </div>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title th:text="|SekankoAuth - #{verify.title}|">SekankoAuth - Potwierdzenie adresu e-mail</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <div class="auth-card">
+        <div class="header">
+            <div class="logo">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+            </div>
+            <h1 th:text="#{verify.title}">Potwierdzenie adresu e-mail</h1>
+        </div>
+
+        <!--/* Result (after POST) */-->
+        <th:block th:if="${verificationStatus}">
+            <div role="status" th:class="${verificationSuccess} ? 'success-msg' : 'error-msg'"
+                 th:text="#{${verificationStatus}}">Adres e-mail został potwierdzony.</div>
+            <a th:href="@{/}" class="btn btn-primary btn-link" th:text="#{verify.continue}">Przejdź dalej</a>
+        </th:block>
+
+        <!--/* Link from the e-mail: confirmation step */-->
+        <th:block th:unless="${verificationStatus}">
+            <th:block th:if="${token}">
+                <p class="notice-msg" th:text="#{verify.confirm.info}">Kliknij przycisk, aby potwierdzić adres e-mail.</p>
+                <form th:action="@{/verify-email}" method="post">
+                    <input type="hidden" name="token" th:value="${token}">
+                    <button type="submit" class="btn btn-primary" th:text="#{verify.confirm.button}">Potwierdź adres e-mail</button>
+                </form>
+            </th:block>
+            <th:block th:unless="${token}">
+                <div class="error-msg" role="alert" th:text="#{verify.result.invalid}">Link jest nieprawidłowy.</div>
+                <a th:href="@{/}" class="btn btn-primary btn-link" th:text="#{verify.continue}">Przejdź dalej</a>
+            </th:block>
+        </th:block>
+    </div>
+</body>
+</html>

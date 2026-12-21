@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|SekankoAuth - #{account.title}|">SekankoAuth - Twoje konto</title>
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <div class="auth-card">
+        <div class="header">
+            <div class="logo">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+            </div>
+            <h1 th:text="#{account.title}">Twoje konto</h1>
+            <p class="subtitle" th:text="#{account.loggedInAs(${displayName})}">Zalogowano jako marian2000</p>
+        </div>
+
+        <div class="success-msg" role="status" th:unless="${account.verificationOverdue}" th:text="#{account.info}">
+            Logowanie zakończone pomyślnie. Możesz wrócić do aplikacji lub zamknąć tę stronę.
+        </div>
+
+        <div class="error-msg" role="alert" th:if="${account.verificationOverdue}"
+             th:text="#{account.verification.overdue(${account.unverifiedEmail})}">
+            Termin potwierdzenia adresu minął. Do czasu potwierdzenia nie możesz logować się do aplikacji.
+        </div>
+
+        <div class="error-msg" role="alert" th:if="${param.verificationRequired != null and !account.verificationOverdue}"
+             th:text="#{account.verification.requiredResolved}">Adres jest już potwierdzony, wróć do aplikacji.</div>
+
+        <div role="status" th:if="${verificationMessage}"
+             th:class="${verificationSuccess} ? 'success-msg' : 'error-msg'"
+             th:text="#{${verificationMessage}}">Wysłaliśmy e-mail weryfikacyjny.</div>
+
+        <div role="status" th:if="${accountMessage}"
+             th:class="${accountSuccess} ? 'success-msg' : 'error-msg'"
+             th:text="#{${accountMessage}}">Hasło zostało zmienione.</div>
+
+        <div class="notice-msg" th:if="${unverifiedEmail != null and !account.verificationOverdue}"
+             th:text="${verificationDeadline != null}
+                      ? #{account.verification.pendingUntil(${unverifiedEmail}, ${verificationDeadline})}
+                      : #{account.verification.pending(${unverifiedEmail})}">
+            Adres marian@poczta.pl nie został jeszcze potwierdzony.
+        </div>
+
+        <div class="notice-msg" th:if="${account.pendingEmail}"
+             th:text="#{account.email.pending(${account.pendingEmail})}">
+            Nowy adres nowy@poczta.pl czeka na potwierdzenie.
+        </div>
+
+        <div class="account-actions">
+            <form th:if="${unverifiedEmail != null or account.pendingEmail != null}" th:action="@{/account/verification-email}" method="post">
+                <button type="submit" class="btn btn-secondary" th:text="#{account.verification.resend}">Wyślij ponownie e-mail weryfikacyjny</button>
+            </form>
+            <form th:if="${account.pendingEmail}" th:action="@{/account/email/cancel}" method="post">
+                <button type="submit" class="btn btn-secondary" th:text="#{account.email.cancel}">Anuluj zmianę adresu</button>
+            </form>
+        </div>
+
+        <th:block th:if="${account.localPassword}">
+            <details class="account-section" th:open="${openSection == 'email'}">
+                <summary th:text="${account.email != null} ? #{account.email.change} : #{account.email.add}">Zmień adres e-mail</summary>
+                <p class="section-info" th:if="${account.email}" th:text="#{account.email.current(${account.email})}">Obecny adres: marian@poczta.pl</p>
+                <form th:action="@{/account/email}" th:object="${emailForm}" method="post">
+                    <div class="error-msg" role="alert" th:if="${#fields.hasGlobalErrors()}">
+                        <p th:each="err : ${#fields.globalErrors()}" th:text="${err}">Odczekaj chwilę.</p>
+                    </div>
+                    <div class="form-group">
+                        <label for="email-new" th:text="#{account.email.new}">Nowy adres e-mail</label>
+                        <input id="email-new" type="email" th:field="*{newEmail}" th:errorclass="input-error" required autocomplete="email">
+                        <p class="field-error" th:if="${#fields.hasErrors('newEmail')}" th:errors="*{newEmail}">Błąd</p>
+                    </div>
+                    <div class="form-group">
+                        <label for="email-password" th:text="#{account.currentPassword}">Obecne hasło</label>
+                        <input id="email-password" type="password" name="currentPassword" th:errorclass="input-error" required autocomplete="current-password">
+                        <p class="field-error" th:if="${#fields.hasErrors('currentPassword')}" th:errors="*{currentPassword}">Błąd</p>
+                    </div>
+                    <button type="submit" class="btn btn-secondary" th:text="#{account.email.submit}">Wyślij link na nowy adres</button>
+                </form>
+            </details>
+
+            <details class="account-section" th:open="${openSection == 'password'}">
+                <summary th:text="#{account.password.change}">Zmień hasło</summary>
+                <form th:action="@{/account/password}" th:object="${passwordForm}" method="post">
+                    <div class="error-msg" role="alert" th:if="${#fields.hasGlobalErrors()}">
+                        <p th:each="err : ${#fields.globalErrors()}" th:text="${err}">Błąd</p>
+                    </div>
+                    <div class="form-group">
+                        <label for="password-current" th:text="#{account.currentPassword}">Obecne hasło</label>
+                        <input id="password-current" type="password" name="currentPassword" th:errorclass="input-error" required autocomplete="current-password">
+                        <p class="field-error" th:if="${#fields.hasErrors('currentPassword')}" th:errors="*{currentPassword}">Błąd</p>
+                    </div>
+                    <div class="form-group">
+                        <label for="password-new" th:text="#{account.password.new}">Nowe hasło</label>
+                        <input id="password-new" type="password" name="newPassword" th:errorclass="input-error" required minlength="8" autocomplete="new-password">
+                        <p class="field-error" th:if="${#fields.hasErrors('newPassword')}" th:errors="*{newPassword}">Błąd</p>
+                    </div>
+                    <button type="submit" class="btn btn-secondary" th:text="#{account.password.submit}">Zmień hasło</button>
+                </form>
+            </details>
+        </th:block>
+
+        <section class="account-section">
+            <h2 class="section-title" th:text="#{account.discord.title}">Discord</h2>
+            <p class="section-info" th:text="${account.discordLinked} ? #{account.discord.linkedInfo} : #{account.discord.notLinkedInfo}">
+                Konto jest połączone z Discordem.
+            </p>
+            <form th:if="${account.discordLinked and account.localPassword}" th:action="@{/account/discord/unlink}" method="post">
+                <button type="submit" class="btn btn-secondary" th:text="#{account.discord.unlink}">Odłącz Discorda</button>
+            </form>
+            <form th:if="${!account.discordLinked and account.localPassword}" th:action="@{/account/discord/link}" method="post">
+                <button type="submit" class="btn btn-discord" th:text="#{account.discord.link}">Połącz z Discordem</button>
+            </form>
+        </section>
+
+        <section class="account-section">
+            <h2 class="section-title" th:text="#{account.apps.title}">Połączone aplikacje</h2>
+            <p class="section-info" th:if="${connectedApps.isEmpty()}" th:text="#{account.apps.none}">Żadna aplikacja nie ma dostępu do Twojego konta.</p>
+            <th:block th:replace="~{fragments :: appList(${connectedApps}, '/account/apps')}"></th:block>
+        </section>
+
+        <section class="account-section">
+            <h2 class="section-title" th:text="#{account.sessions.title}">Aktywne sesje</h2>
+            <p class="section-info" th:text="#{account.sessions.info}">Urządzenia, na których jesteś zalogowany.</p>
+            <th:block th:replace="~{fragments :: sessionList(${sessions})}"></th:block>
+            <div class="account-actions">
+                <form th:if="${#lists.size(sessions) > 1}" th:action="@{/account/sessions/logout-others}" method="post">
+                    <button type="submit" class="btn btn-secondary" th:text="#{account.sessions.logoutOthers}">Wyloguj inne sesje</button>
+                </form>
+                <form th:action="@{/account/sessions/logout-everywhere}" method="post">
+                    <button type="submit" class="btn btn-secondary" th:text="#{account.sessions.logoutEverywhere}">Wyloguj wszędzie</button>
+                </form>
+            </div>
+            <p class="section-info" th:text="#{account.sessions.logoutEverywhereInfo}">Wyloguj wszędzie kończy też dostęp aplikacji.</p>
+        </section>
+
+        <section class="account-section" th:if="${isAdmin}">
+            <h2 class="section-title" th:text="#{account.passkeys.title}">Passkeys</h2>
+            <p class="section-info" th:text="#{account.passkeys.info}">Panel administratora wymaga potwierdzenia passkey.</p>
+            <div class="success-msg" role="status" th:if="${param.passkeyAdded}" th:text="#{account.passkeys.added}">Passkey został dodany.</div>
+            <p class="section-info" th:if="${passkeys.isEmpty()}" th:text="#{account.passkeys.none}">Nie masz jeszcze passkey.</p>
+            <ul class="session-list" th:unless="${passkeys.isEmpty()}">
+                <li th:each="passkey : ${passkeys}">
+                    <span th:text="${passkey.label}">Telefon</span>
+                    <div class="admin-reason"
+                         th:text="#{account.passkeys.details(${#temporals.format(passkey.created.atZone(timeZone), 'dd.MM.yyyy HH:mm')}, ${#temporals.format(passkey.lastUsed.atZone(timeZone), 'dd.MM.yyyy HH:mm')})}">
+                        Dodany: 01.01.2026 12:00, ostatnio użyty: 01.01.2026 12:00
+                    </div>
+                    <form th:if="${passkeyConfirmed}" th:action="@{/account/passkeys/{id}/delete(id=${passkey.id})}" method="post">
+                        <button type="submit" class="btn btn-secondary btn-small" th:text="#{account.passkeys.remove}">Usuń</button>
+                    </form>
+                </li>
+            </ul>
+            <th:block th:if="${passkeys.isEmpty() or passkeyConfirmed}">
+                <div class="error-msg" role="alert" id="passkey-register-error" hidden th:text="#{account.passkeys.addFailed}">Nie udało się dodać passkey.</div>
+                <div class="error-msg" role="alert" id="passkey-unsupported" hidden th:text="#{passkey.unsupported}">Ta przeglądarka nie obsługuje passkeys.</div>
+                <form id="passkey-register-form" th:data-success-url="@{/account(passkeyAdded)}">
+                    <div class="form-group">
+                        <label for="passkey-label" th:text="#{account.passkeys.label}">Nazwa passkey</label>
+                        <input id="passkey-label" type="text" name="label" required maxlength="100" autocomplete="off">
+                    </div>
+                    <button type="submit" id="passkey-register-submit" class="btn btn-secondary" th:text="#{account.passkeys.add}">Dodaj passkey</button>
+                </form>
+            </th:block>
+            <p class="section-info" th:unless="${passkeys.isEmpty() or passkeyConfirmed}">
+                <span th:text="#{account.passkeys.confirmFirst}">Aby dodać lub usunąć passkey, najpierw potwierdź jeden z obecnych.</span>
+                <a th:href="@{/login/passkey}" class="link" th:text="#{passkey.verify.submit}">Potwierdź passkey</a>
+            </p>
+        </section>
+
+        <section class="account-section">
+            <h2 class="section-title" th:text="#{account.export.title}">Pobierz swoje dane</h2>
+            <p class="section-info" th:text="#{account.export.info}">Plik JSON z danymi Twojego konta.</p>
+            <a th:href="@{/account/export}" class="btn btn-secondary btn-link" th:text="#{account.export.submit}">Pobierz dane (JSON)</a>
+        </section>
+
+        <details class="account-section" th:open="${openSection == 'delete'}">
+            <summary th:text="#{account.delete.title}">Usuń konto</summary>
+            <p class="section-info" th:text="#{account.delete.info}">Usunięcie konta jest nieodwracalne.</p>
+            <form th:action="@{/account/delete}" method="post">
+                <div class="form-group" th:if="${account.localPassword}">
+                    <label for="delete-password" th:text="#{account.currentPassword}">Obecne hasło</label>
+                    <input id="delete-password" type="password" name="currentPassword" required autocomplete="current-password">
+                </div>
+                <div class="form-group" th:unless="${account.localPassword}">
+                    <label for="delete-confirmation" th:text="#{account.delete.confirmation(${deletionPhrase})}">Wpisz USUŃ, aby potwierdzić</label>
+                    <input id="delete-confirmation" type="text" name="confirmation" required autocomplete="off">
+                </div>
+                <button type="submit" class="btn btn-danger" th:text="#{account.delete.submit}">Usuń konto na zawsze</button>
+            </form>
+        </details>
+
+        <p class="footer-text" th:if="${isAdmin}">
+            <a th:href="@{/admin/users}" class="link" th:text="#{account.adminPanel}">Panel administratora</a>
+        </p>
+
+        <form class="logout-form" th:action="@{/logout}" method="post">
+            <button type="submit" class="btn btn-primary" th:text="#{account.logout}">Wyloguj się</button>
+        </form>
+    </div>
+    <script th:if="${isAdmin}" th:src="@{/js/passkey.js}"></script>
+</body>
+</html>
