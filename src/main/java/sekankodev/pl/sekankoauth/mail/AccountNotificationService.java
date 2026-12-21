@@ -13,11 +13,16 @@ import sekankodev.pl.sekankoauth.discord.event.DiscordLinkedEvent;
 import sekankodev.pl.sekankoauth.discord.event.DiscordUnlinkedEvent;
 import sekankodev.pl.sekankoauth.security.passkey.event.PasskeyRegisteredEvent;
 import sekankodev.pl.sekankoauth.security.passkey.event.PasskeyRemovedEvent;
+import sekankodev.pl.sekankoauth.security.ratelimit.AttemptCounter;
 import sekankodev.pl.sekankoauth.user.event.AccountBlockedEvent;
 import sekankodev.pl.sekankoauth.user.event.AccountDeletedEvent;
 import sekankodev.pl.sekankoauth.user.event.CredentialsChangedEvent;
 import sekankodev.pl.sekankoauth.user.event.EmailChangedEvent;
 import sekankodev.pl.sekankoauth.user.event.RegistrationOnTakenEmailEvent;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.util.Locale;
 
 /**
  * Tells the account owner about security-relevant changes, so an account takeover does not go unnoticed.
@@ -25,12 +30,15 @@ import sekankodev.pl.sekankoauth.user.event.RegistrationOnTakenEmailEvent;
  * address: an unverified one may belong to someone else. A failed e-mail is logged and never fails the action.
  * The e-mail change goes to the old address, because the new one is in the hands of whoever requested the change.
  * Passkeys are added and removed outside a transaction, so their mails are sent at once ({@code fallbackExecution}).
+ * The notice about a registration on a taken address is sent at most once an hour per address (in memory), so the
+ * registration form cannot be used to flood the owner's mailbox.
  */
 @Service
 @RequiredArgsConstructor
 public class AccountNotificationService {
     private final MailService mailService;
     private final RetentionProperties retention;
+    private final AttemptCounter takenEmailNotices = new AttemptCounter(1, Duration.ofHours(1), false, Clock.systemUTC());
 
     @Value("${sekanko.legal.contact-email}")
     private String contactEmail;
@@ -98,6 +106,9 @@ public class AccountNotificationService {
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onRegistrationOnTakenEmail(RegistrationOnTakenEmailEvent event) {
+        if (!takenEmailNotices.tryAcquire(event.email().toLowerCase(Locale.ROOT))) {
+            return;
+        }
         send(event.email(), event.displayName(), "Ktoś próbował założyć konto z Twoim adresem e-mail",
                 "Ktoś próbował zarejestrować nowe konto w SekankoAuth, używając adresu e-mail Twojego konta. "
                         + "Nic się nie zmieniło. Jeśli to Ty i nie pamiętasz hasła, użyj opcji resetowania hasła "

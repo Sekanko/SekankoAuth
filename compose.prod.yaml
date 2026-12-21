@@ -22,7 +22,7 @@ services:
     pids_limit: 300
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-sekanko_auth}
-      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=60"
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=60 -XX:+ExitOnOutOfMemoryError"
     security_opt:
       - no-new-privileges:true
     cap_drop:

@@ -13,7 +13,7 @@ class PasswordCheckLimiterTest {
     @BeforeEach
     void setUp() {
         RateLimitProperties.Limit unused = new RateLimitProperties.Limit(1, Duration.ofMinutes(1));
-        limiter = new PasswordCheckLimiter(new RateLimitProperties(unused, unused, unused, unused,
+        limiter = new PasswordCheckLimiter(new RateLimitProperties(unused, unused, unused, unused, unused,
                 new RateLimitProperties.Limit(2, Duration.ofMinutes(15))));
     }
 

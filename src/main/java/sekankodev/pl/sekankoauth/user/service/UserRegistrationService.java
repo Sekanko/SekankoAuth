@@ -47,6 +47,11 @@ public class UserRegistrationService {
      * else does not lock the real owner out. When only the e-mail is taken the call returns normally and creates
      * nothing (the form must not reveal which addresses have an account); the owner gets a notice instead
      * ({@link RegistrationOnTakenEmailEvent}).
+     * <p>
+     * This hides the taken e-mail only partially: the first attempt creates an account for the new login, so
+     * repeating the registration with the same login throws {@link UserAlreadyExistsException} and thereby shows
+     * whether the first attempt created an account (and so whether the address was free). Closing that would need
+     * a pending-registration flow (nothing is created until the address is confirmed).
      *
      * @throws UserAlreadyExistsException when the login (case-insensitive) or username is taken,
      *                                    the login uses the prefix reserved for Discord accounts,

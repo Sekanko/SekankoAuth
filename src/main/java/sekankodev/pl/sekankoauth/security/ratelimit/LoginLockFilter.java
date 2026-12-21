@@ -13,7 +13,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 
 /**
- * Rejects the login form for a login locked for the client IP address before the password is checked, so even the right password
+ * Rejects the login form for a login locked (for the client address or for any address) before the password is checked, so even the right password
  * does not help until the lock expires. Runs before the authentication filter; the provider itself cannot do it,
  * because for a non-existent login it never gets to the account checks (which would reveal existing logins).
  * <p>

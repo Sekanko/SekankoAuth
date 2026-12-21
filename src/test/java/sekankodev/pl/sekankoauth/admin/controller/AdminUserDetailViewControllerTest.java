@@ -203,7 +203,8 @@ class AdminUserDetailViewControllerTest {
         @ParameterizedTest
         @CsvSource({
                 "DONE,             admin.user.appRevoked,  true",
-                "CLIENT_NOT_FOUND, admin.user.appNotFound, false"
+                "CLIENT_NOT_FOUND, admin.user.appNotFound, false",
+                "ADMIN_ACCOUNT,    admin.user.adminAccountAccess, false"
         })
         void redirectsBackWithResultMessage(AccessResult result, String message, boolean success) {
             when(adminAccessService.revokeClientAccess(ID, "hub", "root")).thenReturn(result);
@@ -221,7 +222,8 @@ class AdminUserDetailViewControllerTest {
         @CsvSource({
                 "MAIL_SENT,         admin.user.resetMailSent,    true",
                 "MAIL_NOT_SENT,     admin.user.resetMailNotSent, false",
-                "NO_VERIFIED_EMAIL, admin.user.resetNoEmail,     false"
+                "NO_VERIFIED_EMAIL, admin.user.resetNoEmail,     false",
+                "ADMIN_ACCOUNT,     admin.user.adminAccountAccess, false"
         })
         void redirectsBackWithResultMessage(ResetResult result, String message, boolean success) {
             when(adminAccessService.forcePasswordReset(ID, "root")).thenReturn(result);

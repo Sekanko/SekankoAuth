@@ -75,7 +75,7 @@
             <h2 class="section-title" th:text="#{admin.user.sessions}">Sesje</h2>
             <p class="section-info" th:if="${#lists.isEmpty(sessions)}" th:text="#{admin.user.noSessions}">Brak aktywnych sesji.</p>
             <th:block th:replace="~{fragments :: sessionList(${sessions})}"></th:block>
-            <div class="account-actions">
+            <div class="account-actions" th:if="${ownAccount or !user.admin}">
                 <form th:action="@{/admin/users/{id}/sessions/logout-everywhere(id=${user.id})}" method="post">
                     <button type="submit" class="btn btn-secondary" th:text="#{admin.user.logoutEverywhere}">Wyloguj wszędzie</button>
                 </form>
@@ -83,13 +83,17 @@
                     <button type="submit" class="btn btn-secondary" th:text="#{admin.user.forceReset}">Wymuś reset hasła</button>
                 </form>
             </div>
-            <p class="section-info" th:text="#{admin.user.forceResetInfo}">Wylogowuje i wysyła link.</p>
+            <p class="section-info" th:if="${ownAccount or !user.admin}" th:text="#{admin.user.forceResetInfo}">Wylogowuje i wysyła link.</p>
+            <p class="section-info" th:unless="${ownAccount or !user.admin}" th:text="#{admin.user.adminAccountAccess}">Dostępu innego administratora nie zmienisz w panelu.</p>
         </section>
 
         <section class="account-section">
             <h2 class="section-title" th:text="#{account.apps.title}">Połączone aplikacje</h2>
             <p class="section-info" th:if="${#lists.isEmpty(apps)}" th:text="#{admin.user.noApps}">Brak aplikacji.</p>
-            <th:block th:replace="~{fragments :: appList(${apps}, ${'/admin/users/' + user.id + '/apps'})}"></th:block>
+            <th:block th:if="${ownAccount or !user.admin}">
+                <th:block th:replace="~{fragments :: appList(${apps}, ${'/admin/users/' + user.id + '/apps'})}"></th:block>
+            </th:block>
+            <p class="section-info" th:unless="${ownAccount or !user.admin}" th:text="#{admin.user.adminAccountAccess}">Dostępu innego administratora nie zmienisz w panelu.</p>
         </section>
 
         <section class="account-section">

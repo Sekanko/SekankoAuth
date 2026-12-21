@@ -17,9 +17,9 @@ import java.util.Locale;
  * attempt; it is counted for every login, existing or not, so the lock message does not reveal which accounts exist.
  * Logins are compared case-insensitively, like everywhere else.
  * <p>
- * The lock is per login and client IP address, so someone who only knows a login cannot keep the owner locked
- * out from elsewhere. (A distributed guessing attack is not slowed down by it; the per-IP request limit and the
- * password policy cover that.)
+ * The lock is per login and client address (an IPv6 address counts as its /64 network, see {@link ClientAddressKey}),
+ * so someone who only knows a login cannot keep the owner locked out from elsewhere. A second, much more generous lock
+ * per login alone (any address) caps a guessing attack spread over many addresses.
  */
 @Slf4j
 @Service
@@ -28,21 +28,28 @@ public class LoginAttemptService {
     private static final char KEY_SEPARATOR = '\n';
 
     private final AttemptCounter failures;
+    private final AttemptCounter failuresPerLogin;
 
     public LoginAttemptService(RateLimitProperties properties) {
         RateLimitProperties.Limit lock = properties.loginLock();
         this.failures = new AttemptCounter(lock.maxAttempts(), lock.window(), true, Clock.systemUTC());
-    }
-
-    public boolean isLocked(String login, String ip) {
-        return login != null && failures.isLimitReached(key(login, ip));
+        RateLimitProperties.Limit perLogin = properties.loginLockPerLogin();
+        this.failuresPerLogin = new AttemptCounter(perLogin.maxAttempts(), perLogin.window(), true, Clock.systemUTC());
     }
 
     /**
-     * Lifts the lock of the login for every IP address (after a password reset).
+     * Locked for this address, or for any address by too many failures overall.
+     */
+    public boolean isLocked(String login, String ip) {
+        return login != null && (failures.isLimitReached(key(login, ip)) || failuresPerLogin.isLimitReached(loginKey(login)));
+    }
+
+    /**
+     * Lifts both locks of the login for every IP address (after a password reset).
      */
     public void reset(String login) {
         if (login != null) {
+            failuresPerLogin.reset(loginKey(login));
             failures.resetMatching(key -> key.startsWith(loginPrefix(login)));
         }
     }
@@ -56,7 +63,8 @@ public class LoginAttemptService {
                 && authentication.getName() != null) {
             String key = key(authentication.getName(), remoteAddress(authentication));
             failures.record(key);
-            if (failures.isLimitReached(key)) {
+            failuresPerLogin.record(loginKey(authentication.getName()));
+            if (failures.isLimitReached(key) || failuresPerLogin.isLimitReached(loginKey(authentication.getName()))) {
                 log.warn("Login {} temporarily locked after too many failed attempts", mask(authentication.getName()));
             }
         }
@@ -67,6 +75,7 @@ public class LoginAttemptService {
         String login = event.getAuthentication().getName();
         if (login != null) {
             failures.reset(key(login, remoteAddress(event.getAuthentication())));
+            failuresPerLogin.reset(loginKey(login));
         }
     }
 
@@ -85,10 +94,14 @@ public class LoginAttemptService {
     }
 
     private static String key(String login, String ip) {
-        return loginPrefix(login) + ip;
+        return loginPrefix(login) + ClientAddressKey.of(ip);
+    }
+
+    private static String loginKey(String login) {
+        return login.strip().toLowerCase(Locale.ROOT);
     }
 
     private static String loginPrefix(String login) {
-        return login.strip().toLowerCase(Locale.ROOT) + KEY_SEPARATOR;
+        return loginKey(login) + KEY_SEPARATOR;
     }
 }

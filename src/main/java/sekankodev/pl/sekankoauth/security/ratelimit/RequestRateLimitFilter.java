@@ -18,7 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Limits form submissions (POST) per client IP address: login, registration and password reset.
+ * Limits form submissions (POST) per client IP address (an IPv6 address counts as its /64 network): login, registration and password reset.
  * Over the limit the request gets 429 with {@code Retry-After} and the error page.
  * <p>
  * The IP address is {@code request.getRemoteAddr()}: behind a reverse proxy the server has to be configured
@@ -51,7 +51,7 @@ public class RequestRateLimitFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         for (Rule rule : rules) {
             if (rule.matcher().matches(request)) {
-                String ip = request.getRemoteAddr();
+                String ip = ClientAddressKey.of(request.getRemoteAddr());
                 if (!rule.counter().tryAcquire(ip)) {
                     log.warn("Rate limit '{}' exceeded for {}", rule.name(), ip);
                     response.setHeader(HttpHeaders.RETRY_AFTER, String.valueOf(rule.counter().secondsUntilReset(ip)));

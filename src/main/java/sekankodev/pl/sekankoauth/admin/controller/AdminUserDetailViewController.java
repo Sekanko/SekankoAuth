@@ -106,6 +106,7 @@ public class AdminUserDetailViewController {
         flash(redirectAttributes, switch (result) {
             case MAIL_SENT -> "admin.user.resetMailSent";
             case MAIL_NOT_SENT -> "admin.user.resetMailNotSent";
+            case ADMIN_ACCOUNT -> "admin.user.adminAccountAccess";
             default -> "admin.user.resetNoEmail";
         }, result == ResetResult.MAIL_SENT);
         return redirectToDetail(id);
@@ -157,7 +158,12 @@ public class AdminUserDetailViewController {
             flash(redirectAttributes, "admin.users.notFound", false);
             return REDIRECT_TO_LIST;
         }
-        flash(redirectAttributes, result == AccessResult.DONE ? successMessage : "admin.user.appNotFound", result == AccessResult.DONE);
+        String message = switch (result) {
+            case DONE -> successMessage;
+            case ADMIN_ACCOUNT -> "admin.user.adminAccountAccess";
+            default -> "admin.user.appNotFound";
+        };
+        flash(redirectAttributes, message, result == AccessResult.DONE);
         return redirectToDetail(id);
     }
 

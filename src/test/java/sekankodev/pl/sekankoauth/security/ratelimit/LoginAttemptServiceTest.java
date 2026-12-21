@@ -20,7 +20,7 @@ class LoginAttemptServiceTest {
     void setUp() {
         RateLimitProperties.Limit unused = new RateLimitProperties.Limit(1, Duration.ofMinutes(1));
         service = new LoginAttemptService(new RateLimitProperties(unused, unused, unused,
-                new RateLimitProperties.Limit(3, Duration.ofMinutes(15)), unused));
+                new RateLimitProperties.Limit(3, Duration.ofMinutes(15)), new RateLimitProperties.Limit(5, Duration.ofMinutes(15)), unused));
     }
 
     private static UsernamePasswordAuthenticationToken attempt(String login, String ip) {
@@ -93,6 +93,49 @@ class LoginAttemptServiceTest {
         assertThat(service.isLocked("johnny", "203.0.113.5")).isFalse();
         assertThat(service.isLocked("johnny", "198.51.100.7")).isFalse();
         assertThat(service.isLocked("johnny2", "203.0.113.5")).isTrue();
+    }
+
+    @Test
+    void ipv6AddressesOfOneNetworkShareTheLock() {
+        for (int i = 0; i < 3; i++) {
+            fail("johnny", "2001:db8:1:2:aaaa::" + i);
+        }
+
+        assertThat(service.isLocked("johnny", "2001:db8:1:2:bbbb::9")).isTrue();
+        assertThat(service.isLocked("johnny", "2001:db8:1:3::1")).isFalse();
+    }
+
+    @Test
+    void locksTheLoginForEveryAddressAfterManyFailuresOverall() {
+        for (int i = 0; i < 5; i++) {
+            fail("johnny", "203.0.113." + i);
+        }
+
+        assertThat(service.isLocked("johnny", "198.51.100.7")).isTrue();
+        assertThat(service.isLocked("kate", "198.51.100.7")).isFalse();
+    }
+
+    @Test
+    void successfulLoginClearsTheLoginWideLock() {
+        for (int i = 0; i < 5; i++) {
+            fail("johnny", "203.0.113." + i);
+        }
+        UsernamePasswordAuthenticationToken success = UsernamePasswordAuthenticationToken.authenticated("johnny", null, java.util.List.of());
+        success.setDetails(attempt("johnny", "203.0.113.200").getDetails());
+        service.onSuccess(new AuthenticationSuccessEvent(success));
+
+        assertThat(service.isLocked("johnny", "198.51.100.7")).isFalse();
+    }
+
+    @Test
+    void resetLiftsTheLoginWideLock() {
+        for (int i = 0; i < 5; i++) {
+            fail("johnny", "203.0.113." + i);
+        }
+
+        service.reset("johnny");
+
+        assertThat(service.isLocked("johnny", "198.51.100.7")).isFalse();
     }
 
     @Test

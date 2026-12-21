@@ -109,9 +109,21 @@ docker compose -f compose.prod.yaml up -d --build
   powiadomienie aplikacji i e-mail do użytkownika; w dzienniku zdarzeń administrator jest wykonawcą. Własnego konta
   administrator usuwa na `/account`. Konta innego administratora nie da się usunąć w panelu, a roli administratora
   nie odbierzesz tam nikomu (także sobie): rola schodzi tylko przez bazę (np. `delete from user_roles ... (tabela `user_roles`)`), co chroni
-  przed przejęciem jednego konta administratora i usunięciem pozostałych.
+  przed przejęciem jednego konta administratora i usunięciem pozostałych. Z tego samego powodu panel odmawia też
+  zablokowania konta innego administratora, wylogowania go, odebrania dostępu aplikacji i wymuszenia resetu hasła
+  (te akcje działają tylko na zwykłych kontach i na własnym koncie administratora).
 - Ograniczenie: **tylko jedna instancja**. Sesje, ich lista urządzeń i liczniki limitów żądań są w pamięci procesu;
   skalowanie poziome wymagałoby Spring Session (JDBC/Redis) i współdzielonych liczników.
+- Znane ograniczenia zabezpieczeń:
+  - Ukrywanie, że adres e-mail ma już konto, jest **częściowe**. Rejestracja na zajęty, zweryfikowany adres nic nie
+    tworzy i nie zdradza odpowiedzi (właściciel dostaje powiadomienie, najwyżej raz na godzinę), ale pierwsza próba
+    z wolnym adresem zakłada konto, więc ponowna rejestracja z tym samym loginem ujawnia, czy konto powstało.
+    Domknięcie tego wymagałoby rejestracji oczekującej (konto powstaje dopiero po potwierdzeniu adresu).
+  - Limity żądań i blokada logowania liczą adres IPv6 jako sieć /64. Dodatkowo login blokuje się z dowolnego adresu
+    po 30 nieudanych próbach w 15 minut (`sekanko.rate-limit.login-lock-per-login.*`), co ogranicza atak rozproszony;
+    skutek uboczny: osoba znająca login może takim zalewem na kwadrans zablokować jego właściciela.
+  - Sprawdzenie limitu i zapis nieudanej próby hasła nie są jedną operacją, więc równoległe żądania mogą przekroczyć
+    limit o liczbę żądań w locie (ograniczoną limitem żądań na IP).
 
 ## Konfiguracja na VPS OVH
 

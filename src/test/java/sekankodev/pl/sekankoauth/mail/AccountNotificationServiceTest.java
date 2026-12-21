@@ -29,6 +29,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -213,6 +214,17 @@ class AccountNotificationServiceTest {
 
             assertSent("j@x.pl");
             assertThat(text.getValue()).contains("Cześć Johnny").contains("resetowania hasła");
+        }
+
+        @Test
+        void sendsAtMostOneNoticePerAddressPerHour() {
+            service.onRegistrationOnTakenEmail(new RegistrationOnTakenEmailEvent("j@x.pl", "Johnny"));
+            service.onRegistrationOnTakenEmail(new RegistrationOnTakenEmailEvent("J@x.pl", "Johnny"));
+            service.onRegistrationOnTakenEmail(new RegistrationOnTakenEmailEvent("k@x.pl", "Kate"));
+
+            verify(mailService).trySendText(eq("j@x.pl"), anyString(), anyString());
+            verify(mailService).trySendText(eq("k@x.pl"), anyString(), anyString());
+            verifyNoMoreInteractions(mailService);
         }
     }
 
