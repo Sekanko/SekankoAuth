@@ -10,10 +10,11 @@ zakresu przetwarzania, dostawców lub okresów przechowywania (razem z polityką
 Umowa powierzenia: warunki OVH (Data Processing Agreement).
 
 **Odbiorca będący odrębnym administratorem:** Discord - tylko gdy użytkownik sam wybierze logowanie lub powiązanie
-konta przez Discord, oraz przy wyświetlaniu awatarów w VeniceVote (punkt 7).
+konta przez Discord, przy wyświetlaniu awatarów w VeniceVote oraz gdy właściciel
+ankiety wyśle na Discorda jej wynik (punkt 7).
 
-**Przekazywanie poza EOG:** wyłącznie Discord (USA), przy logowaniu przez Discord i przy pobieraniu awatarów
-w VeniceVote; poza tym brak.
+**Przekazywanie poza EOG:** wyłącznie Discord (USA): przy logowaniu przez Discord, przy pobieraniu awatarów
+w VeniceVote i przy wysyłaniu wyników ankiet na Discorda; poza tym brak.
 
 Wspólne środki bezpieczeństwa (art. 32 RODO), poza wymienionymi przy czynnościach: szyfrowanie transmisji (TLS,
 HTTPS wymuszone przez reverse proxy), zapora (otwarte tylko porty 22, 80, 443), ograniczone uprawnienia kont
