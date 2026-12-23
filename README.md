@@ -27,7 +27,8 @@ sh mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
 - Profil `local` zakłada konto testowe (`sekanko` / `1234`) i klienta `hoi4dle` / `hoi4dle-secret` dla Hoidle na
-  `127.0.0.1:3000` i `localhost:3000` (`LocalDataInitializer`) oraz używa lokalnego magazynu kluczy `sekanko-keys.p12`.
+  `127.0.0.1:3000` i `localhost:3000` oraz `venicevote` / `venicevote-secret` dla VeniceVote na `localhost:4200`
+  (`LocalDataInitializer`), a także używa lokalnego magazynu kluczy `sekanko-keys.p12`.
 - Port domyślny to 8080. Gdy jest zajęty, uruchom z `--server.port=8081` i ustaw `PUBLIC_URL=http://localhost:8081`
   (issuer tokenów musi zgadzać się z adresem, pod którym serwer jest widoczny).
 - Testy: `sh mvnw test` (potrzebny działający Docker).

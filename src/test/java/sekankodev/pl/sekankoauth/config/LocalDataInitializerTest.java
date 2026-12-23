@@ -38,6 +38,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class LocalDataInitializerTest {
     private static final String HOIDLE = "hoi4dle";
+    private static final String VENICEVOTE = "venicevote";
     private static final String CALLBACK = "/api/auth/callback/sekanko";
 
     @Mock
@@ -78,7 +79,28 @@ class LocalDataInitializerTest {
         when(userRepository.existsByLogin("sekanko")).thenReturn(true);
     }
 
-    private void stubClientUpToDate() {
+    private void stubClientsUpToDate() {
+        stubHoidleUpToDate();
+        stubVeniceVoteUpToDate();
+    }
+
+    private void stubVeniceVoteUpToDate() {
+        RegisteredClient upToDate = RegisteredClient.withId("venicevote-id")
+                .clientId(VENICEVOTE)
+                .clientSecret("{bcrypt}existing")
+                .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
+                .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+                .redirectUri("http://localhost:4200/api/auth/callback")
+                .postLogoutRedirectUri("http://localhost:4200/")
+                .scope(OidcScopes.OPENID)
+                .scope(OidcScopes.PROFILE)
+                .clientSettings(SekankoClientSettings.newClient().requireAuthorizationConsent(false).build())
+                .tokenSettings(tokenProperties.toTokenSettings())
+                .build();
+        when(registeredClientRepository.findByClientId(VENICEVOTE)).thenReturn(upToDate);
+    }
+
+    private void stubHoidleUpToDate() {
         RegisteredClient upToDate = hoidleClient(OidcScopes.OPENID, OidcScopes.PROFILE, OidcScopes.EMAIL)
                 .redirectUri("http://localhost:3000" + CALLBACK)
                 .postLogoutRedirectUri("http://127.0.0.1:3000/")
@@ -97,7 +119,7 @@ class LocalDataInitializerTest {
 
     @Test
     void createsTestAccountWhenMissing() {
-        stubClientUpToDate();
+        stubClientsUpToDate();
 
         initializer.run();
 
@@ -107,7 +129,7 @@ class LocalDataInitializerTest {
     @Test
     void keepsExistingTestAccount() {
         stubUserExists();
-        stubClientUpToDate();
+        stubClientsUpToDate();
 
         initializer.run();
 
@@ -118,7 +140,7 @@ class LocalDataInitializerTest {
     void toleratesAccountCreatedConcurrently() {
         // e.g. another instance registered it between existsByLogin and register
         doThrow(new UserAlreadyExistsException()).when(registrationService).register(any());
-        stubClientUpToDate();
+        stubClientsUpToDate();
 
         assertThatNoException().isThrownBy(() -> initializer.run());
 
@@ -139,6 +161,7 @@ class LocalDataInitializerTest {
     @Test
     void registersHoidleClientWhenMissing() {
         stubUserExists();
+        stubVeniceVoteUpToDate();
         when(registeredClientRepository.findByClientId(HOIDLE)).thenReturn(null);
         when(passwordEncoder.encode("hoi4dle-secret")).thenReturn("{bcrypt}hashed-secret");
 
@@ -164,8 +187,30 @@ class LocalDataInitializerTest {
     }
 
     @Test
+    void registersVeniceVoteClientWhenMissing() {
+        stubUserExists();
+        stubHoidleUpToDate();
+        when(registeredClientRepository.findByClientId(VENICEVOTE)).thenReturn(null);
+        when(passwordEncoder.encode("venicevote-secret")).thenReturn("{bcrypt}hashed-secret");
+
+        initializer.run();
+
+        verify(registeredClientRepository).save(savedClient.capture());
+        RegisteredClient client = savedClient.getValue();
+        assertThat(client.getClientId()).isEqualTo(VENICEVOTE);
+        assertThat(client.getClientSecret()).isEqualTo("{bcrypt}hashed-secret");
+        assertThat(client.getRedirectUris()).containsExactly("http://localhost:4200/api/auth/callback");
+        assertThat(client.getPostLogoutRedirectUris()).containsExactly("http://localhost:4200/");
+        // no e-mail: VeniceVote does not need it
+        assertThat(client.getScopes()).containsExactlyInAnyOrder(OidcScopes.OPENID, OidcScopes.PROFILE);
+        assertThat(client.getClientSettings().isRequireAuthorizationConsent()).isFalse();
+        assertThat(client.getClientSettings().isRequireProofKey()).isTrue();
+    }
+
+    @Test
     void addsMissingScopesAndUrisToOlderClient() {
         stubUserExists();
+        stubVeniceVoteUpToDate();
         RegisteredClient older = hoidleClient(OidcScopes.OPENID, OidcScopes.PROFILE).build();
         when(registeredClientRepository.findByClientId(HOIDLE)).thenReturn(older);
 
@@ -186,7 +231,7 @@ class LocalDataInitializerTest {
     @Test
     void leavesUpToDateClientAlone() {
         stubUserExists();
-        stubClientUpToDate();
+        stubClientsUpToDate();
 
         initializer.run();
 
@@ -197,7 +242,7 @@ class LocalDataInitializerTest {
     @Test
     void ignoresCommandLineArguments() {
         stubUserExists();
-        stubClientUpToDate();
+        stubClientsUpToDate();
 
         assertThatNoException().isThrownBy(() -> initializer.run("--foo", "bar"));
     }
