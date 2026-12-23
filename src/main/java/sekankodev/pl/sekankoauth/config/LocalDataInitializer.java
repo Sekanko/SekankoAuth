@@ -23,13 +23,14 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Seeds a test account and the hoi4dle OAuth2 client for local development. hoi4dle is a confidential
- * first-party client: PKCE is required like for every client, but the consent page is skipped (the user does not
+ * Seeds a test account and the OAuth2 clients of our own applications for local development. They are confidential
+ * first-party clients: PKCE is required like for every client, but the consent page is skipped (the user does not
  * need to approve our own application). Settings added later (scopes, URIs, client settings, token
  * settings) are applied to an existing client too.
  * <p>
- * The app is registered under both loopback names: Auth.js builds the redirect URI from the address the browser used,
- * and {@code next dev} advertises localhost while other tools use 127.0.0.1.
+ * hoi4dle is registered under both loopback names: Auth.js builds the redirect URI from the address the browser used,
+ * and {@code next dev} advertises localhost while other tools use 127.0.0.1. VeniceVote always uses its configured
+ * address.
  */
 @Slf4j
 @Component
@@ -40,10 +41,13 @@ import java.util.UUID;
 public class LocalDataInitializer implements CommandLineRunner {
     private static final String TEST_LOGIN = "sekanko";
     private static final String TEST_PASSWORD = "1234";
-    private static final String HOIDLE_CLIENT_ID = "hoi4dle";
-    private static final String HOIDLE_CLIENT_SECRET = "hoi4dle-secret";
-    private static final List<String> HOIDLE_URLS = List.of("http://127.0.0.1:3000", "http://localhost:3000");
-    private static final String HOIDLE_CALLBACK_PATH = "/api/auth/callback/sekanko";
+    private static final List<LocalClient> CLIENTS = List.of(
+            new LocalClient("hoi4dle", "hoi4dle-secret",
+                    List.of("http://127.0.0.1:3000", "http://localhost:3000"), "/api/auth/callback/sekanko",
+                    List.of(OidcScopes.OPENID, OidcScopes.PROFILE, OidcScopes.EMAIL)),
+            new LocalClient("venicevote", "venicevote-secret",
+                    List.of("http://localhost:4200"), "/api/auth/callback",
+                    List.of(OidcScopes.OPENID, OidcScopes.PROFILE)));
 
     private final UserRegistrationService registrationService;
     private final SekankoUserRepository userRepository;
@@ -54,7 +58,7 @@ public class LocalDataInitializer implements CommandLineRunner {
     @Override
     public void run(String... args) {
         initUser();
-        initClient();
+        CLIENTS.forEach(this::initClient);
     }
 
     private void initUser() {
@@ -71,17 +75,17 @@ public class LocalDataInitializer implements CommandLineRunner {
         }
     }
 
-    private void initClient() {
-        RegisteredClient existing = registeredClientRepository.findByClientId(HOIDLE_CLIENT_ID);
+    private void initClient(LocalClient local) {
+        RegisteredClient existing = registeredClientRepository.findByClientId(local.id());
         if (existing == null) {
-            registeredClientRepository.save(hoidleClient());
-            log.info("OAuth2 client registered: {} / {}", HOIDLE_CLIENT_ID, HOIDLE_CLIENT_SECRET);
+            registeredClientRepository.save(newClient(local));
+            log.info("OAuth2 client registered: {} / {}", local.id(), local.secret());
             return;
         }
-        RegisteredClient updated = withCurrentSettings(RegisteredClient.from(existing)).build();
+        RegisteredClient updated = withCurrentSettings(RegisteredClient.from(existing), local).build();
         if (!updated.equals(existing)) {
             registeredClientRepository.save(updated);
-            log.info("OAuth2 client {} updated: scopes, URIs, client and token settings", HOIDLE_CLIENT_ID);
+            log.info("OAuth2 client {} updated: scopes, URIs, client and token settings", local.id());
         }
     }
 
@@ -89,24 +93,25 @@ public class LocalDataInitializer implements CommandLineRunner {
      * Settings added after the client was first registered; applied to an existing client too
      * (id and secret are kept).
      */
-    private RegisteredClient.Builder withCurrentSettings(RegisteredClient.Builder client) {
+    private RegisteredClient.Builder withCurrentSettings(RegisteredClient.Builder client, LocalClient local) {
         return client
-                .scope(OidcScopes.OPENID)
-                .scope(OidcScopes.PROFILE)
-                .scope(OidcScopes.EMAIL)
-                .redirectUris(uris -> HOIDLE_URLS.forEach(url -> uris.add(url + HOIDLE_CALLBACK_PATH)))
-                .postLogoutRedirectUris(uris -> HOIDLE_URLS.forEach(url -> uris.add(url + "/")))
+                .scopes(scopes -> scopes.addAll(local.scopes()))
+                .redirectUris(uris -> local.urls().forEach(url -> uris.add(url + local.callbackPath())))
+                .postLogoutRedirectUris(uris -> local.urls().forEach(url -> uris.add(url + "/")))
                 .clientSettings(SekankoClientSettings.newClient().requireAuthorizationConsent(false).build())
                 .tokenSettings(tokenProperties.toTokenSettings());
     }
 
-    private RegisteredClient hoidleClient() {
+    private RegisteredClient newClient(LocalClient local) {
         return withCurrentSettings(RegisteredClient.withId(UUID.randomUUID().toString())
-                .clientId(HOIDLE_CLIENT_ID)
-                .clientSecret(passwordEncoder.encode(HOIDLE_CLIENT_SECRET))
+                .clientId(local.id())
+                .clientSecret(passwordEncoder.encode(local.secret()))
                 .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
-                .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN))
+                .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN), local)
                 .build();
+    }
+
+    private record LocalClient(String id, String secret, List<String> urls, String callbackPath, List<String> scopes) {
     }
 }

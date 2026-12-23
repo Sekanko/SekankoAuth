@@ -1,6 +1,6 @@
 # Rejestr czynności przetwarzania (art. 30 ust. 1 RODO)
 
-Dokument prowadzony przez właściciela. Ostatnia aktualizacja: 2026-12-16. Aktualizuj go przy każdej zmianie
+Dokument prowadzony przez właściciela. Ostatnia aktualizacja: 2026-12-23. Aktualizuj go przy każdej zmianie
 zakresu przetwarzania, dostawców lub okresów przechowywania (razem z polityką prywatności i `sekanko.terms.version`).
 
 **Administrator:** Oskar Tarka (osoba fizyczna), kontakt: kontakt@sekankodev.pl. Brak inspektora ochrony danych
@@ -10,9 +10,11 @@ zakresu przetwarzania, dostawców lub okresów przechowywania (razem z polityką
 Umowa powierzenia: warunki OVH (Data Processing Agreement).
 
 **Odbiorca będący odrębnym administratorem:** Discord - tylko gdy użytkownik sam wybierze logowanie lub powiązanie
-konta przez Discord.
+konta przez Discord, przy wyświetlaniu awatarów w VeniceVote oraz gdy właściciel
+ankiety wyśle na Discorda jej wynik (punkt 7).
 
-**Przekazywanie poza EOG:** wyłącznie Discord (USA) i tylko przy logowaniu przez Discord; poza tym brak.
+**Przekazywanie poza EOG:** wyłącznie Discord (USA): przy logowaniu przez Discord, przy pobieraniu awatarów
+w VeniceVote i przy wysyłaniu wyników ankiet na Discorda; poza tym brak.
 
 Wspólne środki bezpieczeństwa (art. 32 RODO), poza wymienionymi przy czynnościach: szyfrowanie transmisji (TLS,
 HTTPS wymuszone przez reverse proxy), zapora (otwarte tylko porty 22, 80, 443), ograniczone uprawnienia kont
@@ -103,3 +105,22 @@ logowania. Gra jest dostępna także bez konta - wtedy dane nie są zapisywane p
 *Uwaga: obsługa powiadomienia o usunięciu konta po stronie Hoi4dle jest realizowana w osobnym repozytorium. Jej
 wdrożenie (endpoint ustawiony w `/admin/clients` i sprawdzony na koncie testowym) jest warunkiem publicznego
 uruchomienia; od tej chwili dane gracza są usuwane automatycznie.*
+
+## 7. VeniceVote: ankiety i wspólne losowanie
+
+VeniceVote to osobna aplikacja (ten sam administrator, ta sama infrastruktura OVH) korzystająca z SekankoAuth do
+logowania. Bez konta nie da się z niej korzystać.
+
+| Pole | Opis |
+|---|---|
+| Cel | tworzenie ankiet dla wskazanych osób, głosowanie, rozmowa w pokoju ankiety, losowanie wyniku, historia i szablony; wysyłanie wyników na Discorda; przyjmowanie i rozpatrywanie zgłoszeń treści |
+| Podstawa prawna | art. 6 ust. 1 lit. b RODO (wykonanie umowy - korzystanie z aplikacji po zalogowaniu); zgłoszenia treści: lit. c (art. 16-18 rozporządzenia 2022/2065), a po decyzji lit. f (obrona przed roszczeniami) |
+| Osoby, których dane dotyczą | użytkownicy zalogowani do VeniceVote przez SekankoAuth; osoby zgłaszające treści, także bez konta; osoby opisane w treściach |
+| Kategorie danych | nazwa wyświetlana i adres awatara (zakres `openid profile`, bez e-maila), identyfikator konta (`sub`), sesje (skrót tokenu, zaszyfrowany token odświeżania), ankiety, szablony i przypisania osób, oddane głosy, wiadomości na czacie, wyniki losowań; rola administratora; serwery i kanały Discorda podłączone przez użytkownika; zgłoszenia: opis, kopia treści, autor, decyzja oraz dobrowolnie imię, nazwisko i e-mail zgłaszającego; ciasteczka: sesja (30 dni) i ochrona logowania (10 minut) |
+| Odbiorcy | OVH (podmiot przetwarzający); inni użytkownicy: nazwę i awatar może wyszukać każdy zalogowany, głosy i czat widzą uczestnicy i właściciel ankiety; Discord - wyniki ankiet wysłane przez właściciela (bez nazw głosujących i ich głosów); OVH jako dostawca poczty - potwierdzenia i decyzje w sprawie zgłoszeń; Discord - przeglądarka pobiera awatary z `cdn.discordapp.com`, więc Discord poznaje adres IP oglądającego; brak analityki |
+| Przekazanie poza EOG | Discord (USA) przy pobieraniu awatarów i wysyłaniu wyników; poza tym brak |
+| Okres przechowywania | sesje 30 dni; pozostałe dane do usunięcia konta w SekankoAuth - po powiadomieniu (Security Event Token) automatycznie znikają profil, sesje, wiadomości, szablony i ankiety danej osoby, a w zakończonych ankietach innych osób zostaje anonimowy głos „Dawny gracz”; zgłoszenia 12 miesięcy od decyzji (po usunięciu konta autora bez powiązania z nim); kopie zapasowe i logi dostępu 14 dni |
+| Środki bezpieczeństwa | logowanie przez OAuth2 z PKCE, TLS, baza SQLite niedostępna z sieci, ciasteczka `__Host-` z `Secure`/`HttpOnly`, tokeny szyfrowane w bazie, kontener bez uprawnień roota |
+
+*Warunek publicznego uruchomienia: adres powiadomień `https://venicevote.sekankodev.pl/api/auth/account-deleted`
+ustawiony w `/admin/clients` i sprawdzony na koncie testowym.*
